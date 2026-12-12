@@ -1,5 +1,17 @@
 # Build và bộ công cụ
 
+Chạy các lệnh từ gốc repository. Với PCB **AI_PCB** và firmware **0.9.0**,
+dùng `01_source/tools/dev.ps1` để build đúng cấu hình Debug của workspace ESP32.
+COM9 là cổng đã thử trên máy phát triển. Kiểm tra cổng thực tế mỗi lần đổi board.
+
+| Luồng | Script trong 01_source | Cấu hình | Đầu ra | Console theo defaults |
+|---|---|---|---|---|
+| Workspace ESP32 | `tools/dev.ps1` | `sdkconfig.vscode` | `build-vscode/` | USB Serial/JTAG tại J1 |
+| CLI riêng | `tools/idf.ps1` | `sdkconfig` | `build/` | UART0 tại J2, log phụ qua USB |
+
+`build/` cũ đã được lưu riêng. Script CLI sẽ tạo lại khi cần. Bộ kiểm kê STM32
+đọc ELF và file dispatch sinh trong `build-vscode/`.
+
 ## Phát triển firmware ESP32 trong VS Code
 
 Từ thư mục repository, chạy launcher để luôn chọn profile VS Code riêng của dự án:
@@ -98,17 +110,7 @@ repository. `.tooling` và `.cache` được ẩn trong Explorer để tập tru
 
 Các file cấu hình workflow được giữ trong workspace, không ghi đè thiết lập VS Code
 toàn cục hoặc các project STM32 khác. Tài liệu attach STM32 riêng nằm ở
-[hướng dẫn Cortex-Debug](12_vscode_debug.md).
-
-Đã kiểm tra ngày 21/11/2026 trên PCB COM9: build và nạp profile Debug thành công;
-USB-JTAG nhận đủ hai lõi, GDB dừng đúng `app_main`, step qua kiểm tra board và đọc
-`result = 0`. Console USB trả lời `status` và `pins`; VS Code nhận cấu hình debug,
-IntelliSense sẵn sàng và không báo Problems ở `main.c`. Log kiểm tra cục bộ nằm tại
-`01_source/.cache/vscode-setup-20261121/`. Phép kiểm tra này không sửa lỗi remount SD.
-Profile `ESP32 Probe` đã được kiểm tra có đúng ba extension trên, workspace mở đúng
-profile và status bar nhận **ESP-IDF v6.1.0**. Danh sách 62 extension và checksum
-settings của profile Default giữ nguyên; bằng chứng cục bộ nằm tại
-`01_source/.cache/vscode-profile-20261121/`.
+[hướng dẫn MAGIC và hai debugger](12_vscode_debug.md).
 
 Tham chiếu cấu hình: [Profile và extension riêng trong VS Code](https://code.visualstudio.com/docs/configure/profiles),
 [SDK cục bộ trong extension Espressif](https://docs.espressif.com/projects/vscode-esp-idf-extension/en/latest/installation.html)
@@ -123,7 +125,7 @@ Mọi đường dẫn build được tính từ vị trí `01_source`, gồm:
 - `.tooling/python`: Python runtime Windows x64.
 - `.tooling/python-env`: môi trường Python cho ESP-IDF.
 
-Không cần trỏ về `D:\ota_update` hoặc dùng Python tại `C:\Espressif` để build.
+Dùng môi trường Python đi kèm project để build.
 Script cập nhật đường dẫn nền của venv theo vị trí project khi chạy.
 Git và Windows vẫn là các điều kiện của máy host.
 
@@ -145,10 +147,9 @@ Có thể gọi script bằng đường dẫn tuyệt đối từ bất kỳ th�
 Tham số được chuyển trực tiếp cho `idf.py`, không ghép thành lệnh để đánh giá lại.
 Output và cache nằm trong `01_source/build` và `01_source/.cache`.
 
-Đã kiểm chứng build firmware bằng SDK, compiler và Python cục bộ trong `01_source`;
-script setup cũng đã chạy thành công trên môi trường hiện có. Chưa kiểm thử quy trình
-khôi phục toàn bộ trên một máy Windows sạch. Firmware đã nạp và chạy trên COM13;
-xem [báo cáo kiểm tra](09_integration_validation.md).
+Trên máy mới, chạy setup trước. Để kiểm tra firmware hiện hành và tạo ELF
+cho bộ hồi quy, chạy `.\01_source\tools\dev.ps1 build`. Xem
+[kết quả và lệnh hồi quy](09_integration_validation.md).
 
 Mã tự viết dùng C17, adapter có header Xtensa/FreeRTOS dùng GNU17 (SDK-004),
 đều có strict warnings và GCC analyzer qua `cmake/project_options.cmake`.
@@ -161,7 +162,7 @@ SDK và BMD giữ mode upstream; xem [quy chuẩn mã](06_coding_standard.md).
 git clone --recurse-submodules https://github.com/nguyentriet0810/esp32-stm32-debug.git
 cd esp32-stm32-debug
 .\01_source\tools\setup.ps1 -PythonHome 'C:\Path\To\Python311'
-.\01_source\tools\idf.ps1 build
+.\01_source\tools\dev.ps1 build
 ```
 
 Repo public, có thể clone qua HTTPS mà không cần đăng nhập GitHub.
@@ -175,16 +176,17 @@ Lần setup trên máy mới cần kết nối mạng. Binary toolchain không n
 
 ## Nạp và xem log
 
-Chọn cổng serial của thiết bị thực tế. `COM13` qua CH343 là thiết lập DevKit đã
-kiểm tra trước đây; PCB revision C dùng UART0 tại J2 và USB native tại J1:
+Đóng monitor trước khi nạp. Lệnh flash ghi firmware lên ESP32. Đối chiếu
+bảng phân vùng và sao lưu dữ liệu trước khi thay bố cục Flash.
 
 ```powershell
-.\01_source\tools\idf.ps1 -p COM13 -b 460800 flash monitor
+.\01_source\tools\dev.ps1 -p COM9 -b 460800 flash
+.\01_source\tools\dev.ps1 -p COM9 monitor --no-reset
 ```
 
-Console chính là UART0 tại J2 (GPIO43 TX/GPIO44 RX), cần USB-UART ngoài mức 3,3 V;
-J2 còn có DTR/RTS cho auto-reset. J1 nối USB native GPIO19/20 của S3, dùng nạp qua
-USB Serial/JTAG và xuất log phụ. Firmware hiện đọc lệnh console từ UART0.
+Với cấu hình Debug, gõ `help`, `status` và `diag` trong monitor USB tại J1.
+Cấu hình CLI mặc định nhận lệnh UART0 qua J2 (GPIO43 TX, GPIO44 RX).
+Kiểm tra `CONFIG_ESP_CONSOLE_*` của đúng cấu hình nếu đọc được log nhưng không nhập được lệnh.
 
 Log ứng dụng mong đợi:
 
@@ -259,7 +261,7 @@ trong slot 4 MiB, SDK báo còn 75% trống. Đọc lại vùng `0x8000..0x1CFFF
 bảng trên mạch khớp CSV và NVS 64 KiB khớp byte với ảnh gồm 24 KiB cũ + 40 KiB trống.
 STA tự nối lại cùng profile/IP trước đó; console báo OLED online, SD mounted, errors=0.
 Log, bản sao lưu flash, NVS và ảnh chuyển đổi nằm tại
-`01_source/.cache/partitions-n16-20261126/`; COM9 đã đóng sau kiểm tra.
+`_archive/5ac13e4/01_source/.cache/partitions-n16-20261126/`; COM9 đã đóng sau kiểm tra.
 
 Tham chiếu: [ESP-IDF partition tables](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/partition-tables.html),
 [OTA data và boot slot](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/ota.html#ota-data-partition).
@@ -282,42 +284,47 @@ còn cho sửa bằng menuconfig; khi reconfigure, giá trị pin đã lưu đư
 Sau cập nhật source/Kconfig, chạy:
 
 ```powershell
-.\01_source\tools\idf.ps1 reconfigure build
+.\01_source\tools\dev.ps1 reconfigure build
 ```
 
 microSD được bật mặc định (`CONFIG_PROBE_SD_ENABLE=y`), SPI tối đa 4000 kHz qua
 `CONFIG_PROBE_SD_MAX_FREQ_KHZ`. Có thể tắt riêng driver trong menuconfig; GPIO vẫn cố định.
 Thẻ FAT được mount tại `/sdcard`; thiếu/lỗi thẻ không dừng probe, không tự format.
 Xem [lệnh console và quy trình kiểm tra SD](11_sd_storage.md).
-Kiểm tra cấu hình với netlist mới xuất từ schematic:
+### Đối chiếu GPIO với KiCad
+
+Ngày 13/12/2026, phép kiểm dưới đây đạt với cả 14 GPIO. Xuất lại netlist
+sau mỗi lần đổi schematic hoặc cấu hình chân.
 
 ```powershell
 New-Item -ItemType Directory -Force .\01_source\.cache\schematic_audit > $null
-& 'C:\Program Files\KiCad\10.0\bin\kicad-cli.exe' sch export netlist --format kicadxml -o .\01_source\.cache\schematic_audit\latest.xml .\03_pcb\AI_layout\AI_layout.kicad_sch
-& .\01_source\.tooling\python\python.exe .\01_source\tools\test_board_config.py --netlist .\01_source\.cache\schematic_audit\latest.xml --sdkconfig .\01_source\sdkconfig
+& 'C:\Program Files\KiCad\10.0\bin\kicad-cli.exe' sch export netlist --format kicadxml -o .\01_source\.cache\schematic_audit\latest.xml .\03_pcb\AI_PCB\AI_PCB.kicad_sch
+if ($LASTEXITCODE) { throw 'Xuất netlist thất bại' }
+& .\01_source\.tooling\python-env\Scripts\python.exe .\01_source\tools\test_board_config.py --netlist .\01_source\.cache\schematic_audit\latest.xml --sdkconfig .\01_source\sdkconfig.vscode
 ```
 
 Script kiểm tra 14 GPIO, kết nối J3/J4/J5 và pin trong cấu hình build.
 Chú thích tự do trong schematic còn ghi nhóm SD GPIO14–18 là thông tin cũ; kết nối
 netlist thực tế dùng CS/MOSI/SCK/MISO/DETECT = 38/39/40/41/42.
 
-Console UART 115200: `wifi <SSID>|<password>`, `status`, `pins`, `clock <Hz>`, `ap`.
+Console USB của workspace hoặc UART0 115200 của cấu hình CLI nhận các lệnh `help`, `diag`, `target`, `wifi <SSID>|<password>`, `status`, `pins`, `clock <Hz>`, `ap`.
 `net` đọc trạng thái web/Ping/scan; `ping` gửi ba gói tới gateway router qua STA;
 `scan` quét Wi-Fi và đọc số mạng/kết quả bằng `net` sau vài giây.
 Điện thoại có thể nhập Wi-Fi tại `http://192.168.4.1` sau khi nối AP được hiển thị ở
-OLED Settings → Link → WiFi và bật STA setup ON. AP là MAGIC-PROBE / 1234567890;
+OLED Settings → Link → WiFi và bật STA setup ON. Xem thông tin AP bằng lệnh `ap`.
 `web on` / `web off` cũng điều khiển chế độ web qua console mà không ngắt STA.
 [Hướng dẫn và kiểm thử](05_hardware_and_local_ui.md).
 SSID 1–32 byte, mật khẩu WPA2 8–63 byte; dấu `|` phân cách nên không dùng trong SSID.
 Không echo đầu vào credential, không đưa mật khẩu STA vào log. NVS hiện chưa mã hóa;
 đây là cấu hình lưu cục bộ của nguyên mẫu. Lệnh `ap` chỉ in credential AP khi được gọi trực tiếp.
-Đổi mạng bị từ chối khi có phiên GDB. Clock UI/console chỉ lưu RAM, trở lại defaults sau reset.
+Đổi mạng bị từ chối khi có phiên GDB. Clock đặt qua console chỉ lưu trong RAM. Các lựa chọn SWD trên OLED hiện là model giao diện.
 
 Thử transport trên probe đang chạy:
 
 ```powershell
 . .\01_source\tools\environment.ps1
-& $probePython .\01_source\tools\test_gdb_transport.py <probe-ip> --expect-no-target
+$probeIp = Read-Host 'IP của probe'
+& $probePython .\01_source\tools\test_gdb_transport.py $probeIp --expect-no-target
 ```
 
 Chỉ dùng `--expect-no-target` khi chưa nối STM32. Script thực hiện scan SWD nhưng không

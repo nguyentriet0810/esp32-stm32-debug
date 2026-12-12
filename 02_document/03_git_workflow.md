@@ -5,7 +5,36 @@
 - URL: https://github.com/nguyentriet0810/esp32-stm32-debug
 - Quyền truy cập: public.
 - Nhánh chính: `main`.
-- Root Git: thư mục gốc chứa `01_source`, `02_document` và `README.md`.
+- Cây làm việc hiện gồm `01_source`, `02_document`, `03_pcb` và `04_extension_for_vscode`.
+
+## Mốc trước khi dọn
+
+[Commit 5ac13e4](https://github.com/nguyentriet0810/esp32-stm32-debug/commit/5ac13e4e7450fbbdd5bc1165ccae04ec993cb3fe)
+lưu mã firmware và extension 0.9.0 trước khi tinh gọn. Tag `firmware-v0.9.0`
+được tạo cục bộ tại commit này. Dùng mã commit để tra cứu trên máy khác.
+
+```powershell
+git show --stat 5ac13e4
+git ls-tree --name-only 5ac13e4
+git show 5ac13e4:01_source/docs/REGRESSION.md
+```
+
+## Dữ liệu trên máy phát triển
+
+| Đường dẫn tương đối từ gốc repo | Nội dung |
+|---|---|
+| `_archive/5ac13e4/` | Cấu trúc đường dẫn cũ, báo cáo, build, VSIX, Flash gốc và bản sao 0.9.0. Tra `README.md` và `SHA256SUMS.txt` tại đây |
+| `.cache/pcb-archive-5ac13e4/` | Các bản KiCad trước AI_PCB cùng Gerber và lịch sử cục bộ |
+| `01_source/.cache/firmware-0.9.0/` | Bản nạp, ELF, báo cáo và dữ liệu phục hồi của C562 |
+| `04_extension_for_vscode/dist/` | VSIX đã nghiệm thu và ZIP bàn giao 0.9.0 |
+
+Git bỏ qua các thư mục này. Clone hoặc checkout tag chỉ khôi phục nội dung đã commit.
+Giữ bản sao dữ liệu cần phục hồi ở vị trí lưu trữ riêng trước khi dọn cache.
+Các file trạng thái cũ có thể chứa đường dẫn tuyệt đối trước khi di chuyển.
+Giữ `backup.bin` cạnh `backup.json`, đối chiếu SHA-256 và UID khi phục hồi.
+
+`npm run clean` trong extension chỉ dọn hai thư mục smoke và gateway-smoke.
+Đóng gói lại cùng phiên bản có thể ghi đè VSIX gốc mà bộ hồi quy kiểm tra theo hash.
 
 ## Nội dung được quản lý
 
@@ -26,17 +55,18 @@ dependency do component manager quản lý.
 ## Một thay đổi thông thường
 
 ```powershell
-git switch -c feature/swd-bringup
+git switch -c codex/probe-update
 # Sửa mã nguồn và tài liệu liên quan.
-.\01_source\tools\idf.ps1 build
+.\01_source\tools\dev.ps1 build
 git status --short
 git diff --check
 git diff
-git add 01_source/main 02_document
+git add 01_source/main/main.c
+git diff --cached --check
 git diff --cached --stat
 git diff --cached
-git commit -m "feat: add basic SWD target identification"
-git push -u origin feature/swd-bringup
+git commit -m "feat: update probe startup"
+git push -u origin codex/probe-update
 ```
 
 Chỉ stage các đường dẫn của thay đổi đang làm. Kiểm tra cả nội dung staged trước khi push.

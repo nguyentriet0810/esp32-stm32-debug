@@ -77,8 +77,17 @@ Không dùng danh sách này để bỏ qua toàn bộ cảnh báo hoặc tuyên
   danh sách target, đặt lại trạng thái và báo lỗi. Upstream được ghim commit và giữ giấy phép.
 - Timing/register port dùng IRAM/GNU inline attribute, GPIO LL và cycle counter 32 bit Xtensa;
   phép đổi modular difference sang `int32_t` dựa trên compiler/ABI đã ghim, deadline nhỏ hơn nửa vòng.
-- Bằng chứng hiện có: build, scan không có target, ngắt/kết nối lại transport. Chưa kiểm chứng
-  phục hồi lỗi trong lúc flash target thật; chưa có checker/rule mapping MISRA cho backend.
+
+- [Kiểm chứng 0.9.0](09_integration_validation.md) gồm bài trên PC và kiểm tra
+  timeout, đóng phiên, Live Watch, nạp và phục hồi trên C562. Các bài đó chưa
+  xác nhận phục hồi khi bị ngắt vật lý giữa lúc nạp và không thay thế checker MISRA.
+
+## Phạm vi cần rà tiếp
+
+Khi thay đổi Live Watch, rà vòng đời bản sao batch, quyền của task SWD và
+trạng thái sau timeout. Với Discovery và Diagnostics, rà giới hạn bộ đệm,
+đồng bộ snapshot và dữ liệu đầu vào không hợp lệ. Ghi thêm hồ sơ nếu phát hiện
+ngoại lệ mới. Đây là danh sách rà soát, chưa phải quyết định chấp nhận ngoại lệ.
 
 ## Mẫu cho hồ sơ bổ sung
 

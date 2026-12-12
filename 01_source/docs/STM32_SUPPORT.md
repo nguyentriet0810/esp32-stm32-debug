@@ -52,7 +52,7 @@ Firmware 0.8.3 bổ sung U0/U3/L5/H7R/S/WB0, WBA/WL3 và UID-only MP15. Chọn `
 
 WB0/WL3 dùng `stm32-u32-words64-hex` với 16 ký tự, không đệm thành UID96. MP15 có UID nhưng không được công bố khả năng nạp NAND/eMMC hoặc external Flash chỉ vì đọc được UID.
 
-[Bàn giao extension 0.8.3](UID_PROFILE_PROTOCOL.md) ghi địa chỉ/width/encoding và hợp đồng parser/RSP/guard/backup; [nghiệm thu F401](FIRMWARE_0_8_3_ACCEPTANCE.md) ghi kết quả tích hợp VSIX 0.8.3. WB0 backend hiện chọn AP part 0x01e (chủ yếu WB06/07); profile UID WB05/WB09 không đồng nghĩa tất cả nhánh Flash đã có.
+[Bàn giao extension 0.8.3](UID_PROFILE_PROTOCOL.md) ghi địa chỉ/width/encoding và hợp đồng parser/RSP/guard/backup; [nghiệm thu F401](https://github.com/nguyentriet0810/esp32-stm32-debug/blob/5ac13e4/01_source/docs/FIRMWARE_0_8_3_ACCEPTANCE.md) ghi kết quả tích hợp VSIX 0.8.3. WB0 backend hiện chọn AP part 0x01e (chủ yếu WB06/07); profile UID WB05/WB09 không đồng nghĩa tất cả nhánh Flash đã có.
 
 ## Giới hạn dùng chung cần giải quyết theo cơ chế
 

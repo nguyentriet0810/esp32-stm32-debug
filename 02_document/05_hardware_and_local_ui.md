@@ -1,14 +1,19 @@
 # Phần cứng và giao diện điều khiển tại probe
 
-Trạng thái đồng bộ **27/11/2026**: pin firmware theo schematic PCB revision C; OLED
-SH1106 đã ONLINE trên PCB COM9 và F103C8 đã đạt debug/nạp mẫu PC13 ngày 26/11.
-Kính hiển thị/encoder, dạng sóng SWD và ảnh hưởng UI khi debug còn cần nghiệm thu đầy đủ.
-Xem [báo cáo kiểm chứng](09_integration_validation.md) để tách kết quả lịch sử và hiện tại.
+**AI_PCB · Schematic revision C · PCB REV 1.0**
+
+Ngày 13/12/2026, netlist từ [AI_PCB](../03_pcb/AI_PCB/AI_PCB.kicad_pro) khớp 14 GPIO,
+đầu nối OLED/debug/SD và cấu hình Debug của firmware 0.9.0.
+[Quy trình kiểm tra](02_build_and_tooling.md#cấu-hình-và-kiểm-tra-firmware).
+
+Các lần quan sát OLED và SD tháng 11 được giữ làm bằng chứng lịch sử.
+Còn cần thử encoder, hiển thị và I/O trên board khi có GDB và Live Watch.
+Xem [kế hoạch](04_development_plan.md) và [kết quả tích hợp](09_integration_validation.md).
 
 ## 1. Yêu cầu đã xác nhận
 
 - Probe: ESP32-S3-WROOM-1-N16R8 trên PCB riêng, ESP-IDF v6.1.
-- Pin hiện tại theo [schematic revision C](../03_pcb/layout_manual/schematic.kicad_sch).
+- Pin hiện tại theo [schematic revision C](../03_pcb/AI_PCB/AI_PCB.kicad_sch).
   SWDIO/SWCLK/SWO giữ GPIO4/5/6; target nRST chuyển sang GPIO7.
 - OLED I2C **SH1106 128×64**; chuyển driver theo yêu cầu ngày 25/11/2026.
 - Thêm một rotary encoder để thao tác menu và điều chỉnh thông số khi cần.
@@ -20,8 +25,8 @@ Xem [báo cáo kiểm chứng](09_integration_validation.md) để tách kết q
 
 Các số dưới đây là **số GPIO**, không phải số chân vật lý của module U1 hay header.
 Nguồn đối chiếu là netlist xuất trực tiếp từ schematic đang lưu.
-Hai schematic `layout_manual/schematic.kicad_sch` và `AI_layout/AI_layout.kicad_sch`
-giống nội dung, cùng revision C; PCB `AI_layout` mang nhãn REV 1.0.
+Project [AI_PCB](../03_pcb/AI_PCB/AI_PCB.kicad_pro) dùng schematic revision C
+và PCB REV 1.0.
 
 | Nhóm | Tín hiệu | ESP32-S3 | Ghi chú |
 |---|---|---|---|
@@ -231,7 +236,7 @@ Ngày 26/11/2026: host preferences và OLED offset 0/2/4/OLED tắt đều qua; 
 nạp app qua COM9 thành công, hash flash được xác minh. Log boot hiện `OLED level: 50%
 (default)` khi khóa chưa có; STA tự nối router, OLED online, SD mounted, errors=0.
 Khôi phục preset khác 50 % qua restart đã kiểm tra trên host; lượt reset với giá trị
-do encoder ghi trên PCB còn chờ thao tác người dùng. Log tại `01_source/.cache/oled-nvs-20261126/`.
+do encoder ghi trên PCB còn chờ thao tác người dùng. Log tại `_archive/5ac13e4/01_source/.cache/oled-nvs-20261126/`.
 
 ### SWD Settings
 
@@ -357,20 +362,20 @@ Khi chưa kết nối router, Ping báo NO WIFI. Khi nối hotspot Windows, prob
 PC; rule cho phép ICMP echo inbound đang tắt, còn TCP 2022 tới probe kết nối thành công.
 Đây là bằng chứng phù hợp với việc Windows chặn Ping; chưa thay firewall hoặc chứng minh
 đường ICMP bằng capture gói. Chưa nghiệm thu kết quả Ping có phản hồi từ một router khác.
-Log kiểm tra cục bộ nằm ở `01_source/.cache/wifi-setup-20261126/`.
+Log kiểm tra cục bộ nằm ở `_archive/5ac13e4/01_source/.cache/wifi-setup-20261126/`.
 
 Bản trước khi thêm khoảng cách tiêu đề/ẩn AP/PW đã qua host test, build và nạp COM9, xác minh hash flash.
 Console kiểm tra boot OFF → ON → OFF đều thành công, STA vẫn giữ cùng SSID/IP và heap
 203008 byte; OLED online, SD mounted, errors=0. Bài host kiểm tra đúng thứ tự tám dòng,
 ẩn/hiện địa chỉ theo web-mode, Ping độc lập và Back. Log tại
-`01_source/.cache/wifi-layout-20261126/`. Chưa quan sát trực tiếp từng lần nhấn encoder trên kính.
+`_archive/5ac13e4/01_source/.cache/wifi-layout-20261126/`. Chưa quan sát trực tiếp từng lần nhấn encoder trên kính.
 
 Bản hiện tại ngày 26/11/2026: host offset 0/2/4 và OLED tắt đều qua; kiểm tra đủ hàng trống,
 cùng lề IP/AP/PW, OFF xóa ba dòng, NONE giữ ON, tên STA 32 ký tự chỉ hiện 12 ký tự đầu và Back.
 Đã build/nạp COM9, hash flash xác minh thành công; bật/tắt web trên mạch không đổi SSID/IP,
 heap giữ 203036 byte, OLED online, SD mounted, errors=0. Trường hợp NONE được kiểm tra
 bằng snapshot host; chưa thử làm mất mạng router thật trong lượt này. Frame xem trước và log
-ở `01_source/.cache/wifi-refine-20261126/`; web được để ON sau kiểm tra để xem bố cục.
+ở `_archive/5ac13e4/01_source/.cache/wifi-refine-20261126/`; web được để ON sau kiểm tra để xem bố cục.
 
 ### Startup MAGIC DEBUGGER TOOL
 
@@ -423,11 +428,11 @@ UI với host được chốt trước khi triển khai chức năng này.
 - OLED dùng I2C master và lớp panel-I/O của ESP-IDF v6.1. Driver SH1106 trong dự án
   gửi lệnh khởi tạo, xóa đủ RAM 132×64 trước khi bật màn, rồi ghi tám page 128 byte.
   Mỗi page đặt lại địa chỉ page và cột; framebuffer UI monochrome vẫn là 1024 byte.
-- Sau startup là Settings 8×16 với bốn cấu hình và Info; model độc lập SDK, lưu lựa chọn trong RAM.
+- Sau startup là Settings 8×16 với bốn cấu hình và Info; model độc lập SDK, giữ cấu hình SWD trong RAM, lưu mức sáng OLED đã chốt vào NVS.
 - Encoder dùng task polling 1 ms và decoder C độc lập đã có bài thử host, chưa dùng PCNT.
 - UI chạy task ưu tiên thấp ở core 0; task sở hữu SWD vẫn ở core 1.
 - ISR chỉ ghi nhận sự kiện hoặc thông báo task; không vẽ OLED, ghi NVS hoặc gọi SWD trong ISR.
-- Các lựa chọn mode không gửi command đến target; UI chỉ áp dụng contrast thật lên OLED.
+- Các lựa chọn mode không gửi command đến target; UI áp dụng contrast OLED và điều khiển chế độ cấu hình Wi-Fi.
   Một dịch vụ duy nhất vẫn sở hữu SWD.
 - Chỉ vẽ lại OLED khi menu thay đổi, giới hạn tối đa 5 lần/giây;
   đo và điều chỉnh sau, không giữ khóa chung với thao tác SWD trong thời gian truyền I2C.
@@ -472,7 +477,7 @@ nạp qua USB COM9, esptool xác minh hash thành công. Sau reset, console báo
 `OLED online; encoder input task active`, `oled=ONLINE` và `errors=0`.
 Chưa nghiệm thu trực quan chiều/căn lề và từng thao tác encoder trên màn thật.
 Firmware nằm tại `01_source/build-vscode/stm32_wifi_probe.bin`; log cục bộ tại
-`01_source/.cache/sh1106-20261125/` gồm `flash-com9-rotated.log` và `console-rotated.log`.
+`_archive/5ac13e4/01_source/.cache/sh1106-20261125/` gồm `flash-com9-rotated.log` và `console-rotated.log`.
 
 1. P0: đối chiếu pin map, xác nhận module encoder, nguồn/pull-up và hành vi menu.
 2. P1a: phát hiện OLED, hiển thị thông tin board, đọc encoder/nút và chạy thử menu.
@@ -487,7 +492,7 @@ Sau khi có debug, việc thao tác UI không gây lệnh target ngoài dự ki�
 
 ## 7. Tài liệu tham chiếu
 
-- [Schematic PCB hiện tại, revision C](../03_pcb/layout_manual/schematic.kicad_sch).
+- [Schematic PCB hiện tại, revision C](../03_pcb/AI_PCB/AI_PCB.kicad_sch).
 - [Pin mặc định MCUViewer-probe](https://github.com/klonyyy/MCUViewer-probe#hardware).
 - [Datasheet ESP32-S3-WROOM-1/1U](https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf).
 - [Pin header DevKitC-1 tham chiếu](https://documentation.espressif.com/esp-dev-kits/en/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.0.html).

@@ -1,76 +1,58 @@
-# Tổng quan dự án
+# MAGIC · Tổng quan dự án
 
-Cập nhật trạng thái: **27/11/2026**, gồm kiểm chứng ngày 26–27/11.
+**Firmware 0.9.0 · Extension 0.9.0 · ICD v1.4**
 
-## Mục tiêu
+Cập nhật ngày 13/12/2026. ESP32-S3 N16R8 làm cầu nối giữa máy tính trên
+LAN và cổng SWD của STM32. VS Code giữ debugger của project. MAGIC quản lý
+kết nối với probe, nhận diện chip, sao lưu, nạp và kiểm tra ảnh.
 
-Xây dựng probe debug đa dụng cho STM32, có thể debug qua Wi-Fi và mở rộng sang USB.
-Kiến trúc tham khảo: [MCUViewer-probe](https://github.com/klonyyy/MCUViewer-probe),
-sử dụng Black Magic Debug v2.1.0 làm lõi xử lý target, đã ghim bằng submodule.
+## Bắt đầu theo mục đích
 
-## Nền tảng đã thống nhất
-
-| Thành phần | Lựa chọn |
+| Muốn làm gì | Đọc ở đâu |
 |---|---|
-| Probe MCU | ESP32-S3 N16R8 |
-| Flash | 16 MB Quad SPI, 80 MHz |
-| PSRAM | 8 MB Octal SPI, 80 MHz |
-| CPU | 240 MHz, hai lõi |
-| Framework | ESP-IDF v6.1, commit được ghim bằng submodule |
-| Giao tiếp target dự kiến | SWD; SWO và nRST bổ sung theo nhu cầu |
-| Màn hình cục bộ | OLED I2C SH1106 128×64 |
-| Điều khiển cục bộ | Encoder cơ khí rời A/B/common và nút nhấn, theo ảnh người dùng chọn; hình dáng EC11, chưa xác nhận mã linh kiện |
-| Host phát triển hiện tại | Windows x64 |
+| Build, nạp hoặc mở monitor của ESP32 | [02 · Build và bộ công cụ](02_build_and_tooling.md) |
+| Clone, đổi nhánh, tìm dữ liệu trước khi dọn | [03 · Git và lưu trữ](03_git_workflow.md) |
+| Chọn việc tiếp theo | [04 · Kế hoạch phát triển](04_development_plan.md) |
+| Đấu nối, đọc OLED, dùng encoder và cấu hình Wi-Fi | [05 · Phần cứng và giao diện](05_hardware_and_local_ui.md) |
+| Sửa mã C và đánh giá ngoại lệ | [06 · Quy chuẩn](06_coding_standard.md) · [07 · MISRA](07_misra_deviations.md) |
+| Kiểm tra nguồn gốc mã và thư viện | [08 · Dependency và giấy phép](08_third_party_notices.md) |
+| Kiểm tra board nào đã được thử, bằng phiên bản nào | [09 · Kiểm chứng tích hợp](09_integration_validation.md) |
+| Theo dõi một phiên từ VS Code tới SWD | [10 · Logic hoạt động](10_project_logic.md) |
+| Mount, đọc và ghi thẻ | [11 · microSD](11_sd_storage.md) |
+| Attach hoặc chạy F5 cho STM32 | [12 · VS Code và MAGIC](12_vscode_debug.md) |
 
-Các bài nền dùng DevKit ESP32-S3 N16R8 / COM13; bộ thử hiện tại là PCB revision C /
-REV 1.0 / COM9, đã kết nối STM32F103C8T6 qua SWD. F103C8 signature 64 KiB đã đạt
-debug/nạp firmware PC13 mẫu. F411, H503 và C562 vẫn chờ nghiệm thu theo mã chip cụ thể;
-ưu tiên F411 tiếp theo sau khi củng cố độ ổn định và phục hồi lỗi trên F103.
-Giữ các chân debug của dự án mẫu và bổ sung OLED/encoder theo
-[thiết kế phần cứng và UI](05_hardware_and_local_ui.md).
+## Chọn đúng môi trường
 
-## Phân chia thư mục
+- **Phát triển probe** — mở [esp32-probe.code-workspace](../esp32-probe.code-workspace).
+  F5 ở đây nạp và debug **ESP32-S3** qua USB-JTAG.
+- **Dùng probe** — mở project **STM32** trong VS Code. Chọn probe trong MAGIC
+  và dùng Attach nếu muốn giữ nguyên Flash. F5 với Launch có thể ghi Flash.
+- **Phát triển extension** — mở [workspace extension](../04_extension_for_vscode/magic-probe-extension.code-workspace).
+  F5 khởi chạy Extension Development Host.
 
-- `01_source`: firmware ESP32, cấu hình build, script và bộ công cụ ESP-IDF cục bộ.
-- `02_document`: yêu cầu, quyết định kỹ thuật, hướng dẫn và quy trình làm việc.
-- `03_pcb`: schematic và layout PCB.
-- `04_extension_for_vscode`: MAGIC extension, profile probe Wi-Fi, gateway và kiểm thử PC.
-- `05_stm32`: firmware/project STM32 dùng nghiệm thu probe và extension.
-- `README.md`: điểm bắt đầu của dự án.
+## Cấu trúc hiện tại
 
-`main` giữ entry point và chính sách khởi động. Các component riêng đảm nhiệm board,
-backend BMD, SWD/GDB, network, snapshot trạng thái, console, OLED, encoder và menu.
-Xem cây thư mục trong README và [quy chuẩn mã nguồn](06_coding_standard.md).
+| Thư mục | Nội dung |
+|---|---|
+| [01_source](../01_source/README.md) | Firmware ESP-IDF v6.1, Black Magic Debug v2.1.0, 14 component, test, tài liệu và bài thực hành |
+| [02_document](.) | Hướng dẫn dùng chung và ví dụ attach trực tiếp |
+| [03_pcb/AI_PCB](../03_pcb/AI_PCB/AI_PCB.kicad_pro) | Project KiCad hiện hành, schematic revision C, PCB REV 1.0, footprint và model 3D |
+| [04_extension_for_vscode](../04_extension_for_vscode/README.md) | Extension, bộ giả lập, công cụ đóng gói và kiểm thử |
 
-Luồng khởi động, phối hợp task/component, debug và nạp flash theo từng khối được mô tả trong
-[Logic hoạt động dự án](10_project_logic.md).
+Hai thư mục mẫu STM32 cũ không còn trong cây làm việc. Có thể tra lại
+[05_stm32](https://github.com/nguyentriet0810/esp32-stm32-debug/tree/5ac13e4/05_stm32)
+và [06_test](https://github.com/nguyentriet0810/esp32-stm32-debug/tree/5ac13e4/06_test)
+ở checkpoint trước khi dọn. Các gói cài và bản sao Flash cục bộ được quản lý riêng.
 
-## Các mốc phát triển
+## Phạm vi hiện tại
 
-Kế hoạch chi tiết và điều kiện nghiệm thu nằm trong
-[Kế hoạch phát triển](04_development_plan.md), cập nhật theo kết quả thực hiện.
-
-- MVP v0.1: debug/nạp flash qua GDB và Wi-Fi, OLED/encoder để xem trạng thái và cấu hình probe,
-  kiểm chứng trên các model STM32 đã chọn.
-- Mốc firmware/acquisition v0.2: đọc RAM liên tục và giao thức MCUViewer, chưa triển khai.
-- MAGIC extension v0.3.0: đã có, là vòng phiên bản riêng của phần mềm PC; giữ debugger
-  Cortex-Debug hoặc bộ ST của project, không đồng nghĩa mốc MCUViewer đã hoàn thành.
-- Các mốc sau: SWO, USB/CMSIS-DAP và phần cứng mở rộng theo nhu cầu.
-
-Firmware `0.1.0-dev1` đang có bằng chứng chạy trên PCB COM9 với Wi-Fi, OLED ONLINE,
-microSD MOUNTED và SWD tới F103C8. MAGIC v0.2.0 đã đạt 23 unit tests, F5 attach/launch,
-backup/readback, source/Watch/call stack, breakpoint/step/reset và kiểm tra bản VSIX đã cài.
-Kết quả này thuộc firmware blink mẫu, chưa đại diện cho mọi project STM32 thực tế.
-v0.3.0 bổ sung backup UID/SHA-256, restore toàn bank C8 64 KiB đã kiểm tra trên mạch,
-30 unit tests và F5 Debug/Release project Empty CMake ST tạo bằng Cortex-only/ST-only,
-đúng ELF/GDB/source/Watch và một lần build native. Chưa đại diện mọi project CubeMX/HAL/RTOS.
-Encoder/kính OLED, SD I/O và ảnh hưởng khi debug còn cần nghiệm thu đầy đủ;
-MCUViewer acquisition, SWO và USB/CMSIS-DAP chưa triển khai.
-[Báo cáo kiểm tra](09_integration_validation.md) phân biệt hiện trạng và lịch sử thử nghiệm.
-
-Ưu tiên hiện hành: mở rộng ma trận project STM32 → phục hồi sau gián đoạn thật → độ ổn định
-và timing SWD → F411 → khả năng sử dụng/phát hành → acquisition. Điều kiện hoàn thành
-và công việc UI/SD song song nằm trong [roadmap](04_development_plan.md#6-công-việc-kế-tiếp).
+- **GDB TCP 2022** phục vụ debug và nạp. **Discovery UDP 2023** tìm probe theo ID.
+  **Live Watch TCP 2024** đọc RAM trong vùng được phép.
+- Cặp 0.9.0 đã qua bài thử trên NUCLEO-C562RE với ARM GDB và module lấy từ VSIX.
+  F5 trên Cortex-Debug và adapter ST cần thử riêng. Xem [kết quả và giới hạn](09_integration_validation.md).
+- [Danh mục STM32](../01_source/docs/STM32_SUPPORT.md) phân biệt driver có trong ELF,
+  profile nhận diện và bằng chứng trên mạch. SWO, USB/CMSIS-DAP, MCUViewer,
+  OTA và nạp độc lập từ thẻ vẫn thuộc kế hoạch mở rộng.
 
 ## Nguồn tham khảo và giấy phép
 

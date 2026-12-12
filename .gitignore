@@ -18,6 +18,7 @@
 CMakeUserPresets.json
 
 # Local test workspaces, tool caches and flash recovery data.
+/_archive/
 .cache/
 /01_source/backups/
 /04_extension_for_vscode/backups/

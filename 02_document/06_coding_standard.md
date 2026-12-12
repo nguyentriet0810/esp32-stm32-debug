@@ -19,13 +19,17 @@ components/
   probe_board/                # Profile N16R8, bộ nhớ và pin
   probe_bmd/                  # Build adapter/shim cho upstream BMD
   probe_debug/                # GDB transport và port SWD; một owner core 1
+  probe_discovery/            # Tìm probe và xác nhận ID qua UDP 2023
+  probe_live_watch/           # NDJSON qua TCP 2024 và chuyển yêu cầu đọc RAM
+  probe_diagnostics/          # Bộ đếm và thời gian xử lý phiên GDB, Live Watch
+  probe_wifi_setup/           # HTTP trên AP, scan Wi-Fi, cấu hình STA và ping
   probe_network/              # AP/STA và NVS
   probe_state/                # Snapshot đồng bộ giữa các task
-  probe_console/              # Provision và chẩn đoán UART
+  probe_console/              # Cấu hình và chẩn đoán qua console USB hoặc UART
   probe_sd/                   # microSD SPI/FAT, API tuần tự hóa và I/O có giới hạn
   probe_oled/                 # SH1106, I2C và renderer
   probe_encoder/              # Input task và pure decoder
-  probe_local_ui/             # Startup và model Settings mẫu trong RAM
+  probe_local_ui/             # Menu, cài đặt SWD, Wi-Fi và lưu mức OLED vào NVS
 cmake/project_options.cmake   # C17/GNU17, cảnh báo và GCC analyzer
 ```
 
@@ -95,6 +99,11 @@ Comment ngoại lệ dùng mã hồ sơ, ví dụ `SDK-001`, để tra lại ph�
 - Chạy bài thử phần cứng liên quan trước khi đánh dấu đã nghiệm thu chức năng.
 - Checker MISRA chuyên dụng sẽ được cấu hình theo phiên bản tiêu chuẩn và bản tài liệu được cấp phép
   khi có công cụ. Các kết quả, ngoại lệ và guideline coverage cần được ghi lại trước khi tuyên bố tuân thủ.
+
+Khi thay đổi giao thức, đối chiếu [ICD](../04_extension_for_vscode/docs/FIRMWARE_ICD.md)
+và chạy [hai bộ kiểm thử](09_integration_validation.md#chạy-lại-trên-pc).
+Nếu sửa driver, cập nhật catalog và kiểm tra ELF mới. File
+`01_source/docs/STM32_SUPPORT.md` được sinh bởi `tools/audit_stm32_support.py`.
 
 ## 7. Giấy phép
 

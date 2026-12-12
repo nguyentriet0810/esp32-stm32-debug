@@ -1,21 +1,17 @@
-# Bàn giao extension: UID và managed Flash của firmware 0.8.3
+# UID và nhận diện Flash qua target.identity
 
-Cập nhật 11/12/2026. Toàn bộ thay đổi firmware, test và tài liệu nằm trong folder 01;
-folder 04 không được sửa. Extension đã bàn giao **gói VSIX 0.8.3**, SHA-256
-`98bcfe8f584a67d4751afb9308455e3dacae7d904e1fbcb680002f53a5934804`.
-Host gate đã chạy parser/guard/manifest của đúng gói: 506 kiểm tra guard và
-38 backup manifest v2 lưu rồi mở lại đạt. Bằng chứng client cũ 0.8.2 vẫn được giữ
-trong `.cache/firmware-0.8.3/regression/`.
+Tài liệu mô tả descriptor schema 1 dùng cho firmware và extension 0.9.0.
+Xem [danh mục STM32](STM32_SUPPORT.md) để kiểm tra phạm vi từng driver.
 
 **Hợp đồng extension:** nhập descriptor `target.identity` do probe trả về,
 hỗ trợ UID 64/96-bit, tạo guard từ descriptor trước mọi backup/erase/flash/restore
 và lưu đủ geometry trong backup. Chỉ thêm tên family hoặc nới regex UID chưa đủ.
-N6 được bỏ qua theo yêu cầu. Firmware 0.8.4 đã thêm native Flash WBA/WL3; xem
+N6 nằm ngoài phạm vi. Với driver Flash WBA/WL3, xem
 [phạm vi controller và giới hạn RAM/security](CONTROLLERS.md). Descriptor schema 1
 vẫn giữ nguyên, không yêu cầu đổi giao thức extension cho hai driver này;
 MP15 ở đây chỉ là miền Cortex-M4, không có bộ nạp NAND/eMMC.
 
-## 1. Các dòng mới cần extension cập nhật
+## 1. Các dòng dùng descriptor
 
 Các địa chỉ dưới đây là kết quả firmware chọn theo driver/part đã nhận diện.
 Extension dùng descriptor thực của phiên; bảng phục vụ review và test,
@@ -158,7 +154,7 @@ Raw `0xffff` của `words-minus-one` là **256 KiB hợp lệ**; không áp dụ
 sentinel halfword KiB vào encoding này. H7R/S chỉ xác nhận internal Flash 64 KiB,
 không cộng dung lượng bộ nhớ ngoài vào capacity đó.
 
-## 5. Ánh xạ thay đổi extension từ 0.8.2 lên 0.8.3
+## 5. Trách nhiệm của từng module trong extension
 
 | Thành phần | Thay đổi cần thiết |
 |---|---|
@@ -180,15 +176,7 @@ chạy với phản hồi production, gồm parser, read plan, kiểm guard và 
 Đây là mẫu tích hợp cơ chế, chưa phải bản vá extension hoặc bộ validate manifest/UI
 hoàn chỉnh. Không copy rồi bỏ các kiểm tra geometry/ELF/backup đang có.
 
-## 6. Kiểm thử và điều kiện nhận bàn giao
-
-Host gate offline gồm **468 ca monitor** (39 header × 12 trạng thái),
-**39 phản hồi legacy bị chặn đúng**, **500 kiểm tra guard/mismatch/read fault tham chiếu**,
-**506 kiểm tra guard thực của VSIX 0.8.3**, **38 manifest v2 mở lại từ đĩa**,
-20 tổ hợp WB0 geometry/controller và các bộ MEM-AP/session hiện có.
-Các ca UID64 không đọc word thứ ba; WBA2/5/6 không dùng chung layout; H7R/S kiểm
-DEV_ID trước capacity cố định; MP15 không tạo Flash giả. Test console mô phỏng
-đúng giới hạn 511 ký tự/gói và parser nhận JSON sau ghép gói.
+## 6. Kiểm thử tương thích
 
 Các tiêu chí kiểm thử extension cần duy trì khi nâng cấp:
 
@@ -197,7 +185,7 @@ Các tiêu chí kiểm thử extension cần duy trì khi nâng cấp:
 - Hai format UID: format/count/length sai, all-zero/FF, lỗi word cuối; UID64 không
   đọc `base+8`. Đổi UID, CPUID/device hoặc signature đều abort trước thao tác.
 - WBA2/5/6, U031/U073, F72/H7A-B/L1: guard dùng đúng địa chỉ/encoding, bỏ registry
-  vẫn chạy với dynamic target hợp lệ. WBA/WL3 chưa có native driver vẫn bị chặn.
+  vẫn chạy với dynamic target hợp lệ. Với WBA/WL3, kiểm tra cả khả năng ghi của driver trước khi nạp.
 - Packed size/protection, H7R/S không size register, MP15 UID-only; unknown schema,
   fault, map nhỏ hơn signature, wrap/overlap hoặc thiếu callback phải từ chối.
 - Backup → đóng/mở lại extension → restore theo manifest, cả UID64/96, Flash base
@@ -206,27 +194,5 @@ Các tiêu chí kiểm thử extension cần duy trì khi nâng cấp:
 - Chia JSON ở mọi vị trí giữa các gói RSP `O`, gồm giữa một hex address/UID và
   trước newline; chỉ parse khi nhận đủ dòng, malformed/truncated JSON báo lỗi.
 
-Chạy từ folder 01, không truy cập phần cứng:
-
-```powershell
-.\.tooling\python-env\Scripts\python.exe .\tools\run_regression.py --cc C:/MinGW/bin/gcc.exe --build --output .cache/firmware-0.8.3/regression
-```
-
-Nguồn dữ kiện: [uid_sources.json](uid_sources.json); tái kiểm SHA của ST headers bằng
-`tools/update_uid_sources.py --refresh`. Gate thường chỉ đọc dữ kiện đã ghim,
-không cần mạng. Phản hồi và audit client:
-`.cache/uid_profile_tests/responses.log`, `client-compatibility.json`.
-
-## 7. Lịch sử tạm dừng và tiếp tục nghiệm thu
-
-Ở lần bàn giao đầu, người dùng yêu cầu **tạm dừng nghiệm thu**. ESP32-S3 COM9 đã nhận một candidate
-0.8.3 và esptool xác minh hash. Bài F401 vừa khởi chạy dừng ở bước đọc metadata
-trước khi tạo backup: console backend cắt JSON ở giới hạn 511 ký tự. **Chưa erase,
-load hoặc ghi Flash F401 trong lần này.** Bản backup gốc đầy đủ từ 0.8.2 vẫn được giữ.
-
-Source đã sửa chia gói và bổ sung kiểm thử offline tái hiện lỗi cắt JSON.
-Sau khi nhận VSIX 0.8.3 có hash ở đầu tài liệu, người dùng đã yêu cầu tiếp tục.
-Bản sửa đã nạp COM9, hash `610c78b2fdc06de77f0fb70b634a19abc3e79ec5092d34b21741b8d280ff2bae`;
-F401 nhận đủ JSON và thương lượng `identity-v1`. Xem [README](../README.md) và
-`.cache/firmware-0.8.3/extension-0.8.3-acceptance/` cho kết quả nghiệm thu hiện tại.
-Các profile mới ngoài F1/F4 vẫn chưa có HIL; không suy nghiệm thu silicon từ host tests.
+Chạy [bộ hồi quy trên PC](REGRESSION.md) và đối chiếu báo cáo của đúng
+phiên bản VSIX. Kết quả từng lượt cần ghi rõ mã firmware và board đã thử.

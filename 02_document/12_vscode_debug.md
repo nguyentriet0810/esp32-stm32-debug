@@ -1,77 +1,59 @@
-# Debug STM32 bằng VS Code qua probe ESP32 Wi-Fi
+# Debug STM32 bằng MAGIC 0.9.0 trong VS Code
 
-Ngày cập nhật: 27/11/2026. Project giữ debugger **Cortex-Debug hoặc STM32CubeIDE for VS Code**.
-Mục tiêu là đặt breakpoint, chạy/dừng, step theo dòng C/C++, xem/sửa biến, thanh ghi,
-bộ nhớ và call stack. Các ví dụ cấu hình thủ công bên dưới dùng Cortex-Debug.
+Mở workspace của ứng dụng STM32. F5 trong workspace ESP32 sẽ debug chính probe.
+Nếu cần quan sát chương trình đã có, chọn **Attach without flashing**.
+**Launch có thể ghi Flash ngay khi bấm F5.**
 
-Trạng thái: mẫu attach đã đối chiếu với Cortex-Debug 1.12.1 và BMD v2.1.0. Đã thử
-ARM GDB thật qua Wi-Fi/SWD trên STM32F103C8T6; scan/attach, đọc thanh ghi/bộ nhớ,
-single-step, hardware breakpoint và run/interrupt đạt ở 400 kHz. **MAGIC v0.2.0 đã đạt
-F5 attach/launch với cả Cortex-Debug và ST Generic GDB Server** trên firmware PC13 mẫu:
-build một lần, Watch `blink_ready=1`, source/call stack, breakpoint, Step Over/Into/Out,
-reset và disconnect. Launch F103C8 đã backup đủ 64 KiB, nạp và đọc lại so byte;
-profile ST-only không yêu cầu cài Cortex-Debug. Phạm vi và phiên bản kiểm chứng ghi
-trong [README extension](../04_extension_for_vscode/README.md#kiểm-chứng).
-Xem [phạm vi đã kiểm tra](09_integration_validation.md).
+## 1. Chuẩn bị
 
-Ngày 27/11, v0.3.0 đã có backup UID/SHA-256 và restore toàn bank F103C8 64 KiB
-đọc lại khớp từng byte. [Project CMake trong 05_stm32](../05_stm32/stm32f103_magic_cmake/README.md)
-đã đạt F5 Debug/Release bằng Cortex-only/ST-only, build một lần và lấy đúng ELF/GDB
-native; đây là project Empty CMake của ST, chưa đại diện mọi project CubeMX/HAL/RTOS.
+- Cài `magic-debugger-tool-0.9.0.vsix` từ `04_extension_for_vscode/dist/` bằng
+  **Extensions → Install from VSIX…** nếu đã có gói bàn giao. Thư mục này được
+  Git bỏ qua. Xem [hướng dẫn phát triển và đóng gói](../04_extension_for_vscode/README.md)
+  khi làm việc từ source.
+- Giữ debugger của project. Cortex-Debug dùng server external. Với bộ ST,
+  cài thêm **STM32Cube Debug Generic GDB Server**. Kiểm tra ARM GDB, bước build
+  và ELF của preset đang chọn.
+- Cấp nguồn cho target và nối [GND, SWDIO, SWCLK](05_hardware_and_local_ui.md).
+  Connect under reset cần dây nRST. Lượt C562 dùng 400 kHz, không nối nRST.
+- Đưa PC và probe vào cùng LAN hoặc kết nối AP của probe. Gõ `status`
+  trên console ESP32 để xác định IP hiện tại.
 
-Ngày 26/11 đã tìm ra BAT54C lắp nhầm vị trí BAT54S làm kẹp tín hiệu lên cao. Sau tháo
-diode và nối lại STM32, đã nạp firmware probe chính qua COM9; OLED trở lại GPIO8/9,
-Wi-Fi và microSD hoạt động. Endpoint STA trong lần thử: `192.168.137.140:2022`;
-dùng `status` để lấy IP hiện tại vì DHCP có thể đổi. Sau các bài thử chỉ đọc, người dùng
-đã yêu cầu nạp [ví dụ PC13 chu kỳ 500 ms](../05_stm32/stm32f103_pc13_blink/):
-load/compare-sections, readback byte-exact, reset phần mềm và dừng tại `main` với ELF
-đều đạt. Biến runtime đọc được bằng tên; người dùng xác nhận LED nháy đều.
+## 2. Dùng extension MAGIC
 
-## 1. Luồng debug
+1. Chọn **Scan LAN** rồi chọn đúng probe theo ID. Nếu UDP bị chặn, dùng
+   **Configure Probe** và nhập IP thủ công. Chế độ này không tự xác minh ID.
+2. Chạy **Check Connection**, **Scan SWD** và **Inspect Target**.
+   Kiểm tra đúng chip, dung lượng, UID và khả năng nạp.
+3. Chọn **Use MAGIC Wi-Fi Probe in Project** rồi chọn cấu hình gốc.
+   Extension tạo thêm cấu hình có hậu tố `(MAGIC Wi-Fi)`. Giữ bản có dây để đối chứng.
+4. Kiểm tra các hook cũ. Nếu task build có cả lệnh nạp, tách thao tác nạp trước khi dùng Launch.
+5. Để quan sát, chọn **Attach without flashing** với ELF khớp chương trình trên board.
+   Để chạy Launch, chọn cấu hình MAGIC trong Run and Debug rồi bấm F5.
 
-```text
-VS Code / Cortex-Debug hoặc bộ debug ST
-    ↔ ARM GDB trên PC + file ELF STM32
-    ↔ MAGIC gateway cục bộ (khi dùng extension)
-    ↔ TCP/Wi-Fi <probe-ip>:2022
-    ↔ ESP32 / Black Magic Debug
-    ↔ SWD
-    ↔ STM32
-```
+F5 giữ request của cấu hình đã chọn. Luồng nạp có quản lý hỗ trợ một ELF ARM,
+tạo backup trước khi ghi và đọc lại các section sau nạp. Offset khác 0 phải là bội
+1 KiB và đúng đầu sector. Xem [trình tự và điều kiện kiểm tra](10_project_logic.md).
+Đường dẫn backup và log nằm trong **Output → MAGIC Probe**.
 
-GDB dùng ELF có debug symbols để ánh xạ tên biến/dòng code sang địa chỉ và kiểu dữ liệu.
-ESP32 nhận yêu cầu GDB, thao tác target qua SWD và trả kết quả. VS Code hiển thị kết quả
-trong editor, Variables, Watch, Call Stack và các cửa sổ bộ nhớ/thanh ghi.
+### Theo dõi RAM khi STM32 đang chạy
 
-## 2. Chuẩn bị
+Khi debugger đang dừng, thêm biến vào Live Watch hoặc nhập địa chỉ RAM.
+Chọn **Start Live Watch**, sau đó cho target tiếp tục chạy. Mở Plotter để
+xem đồ thị. CSV chỉ chứa phần còn trong bộ đệm, tối đa 1.200 mẫu.
+Kiểm tra lại địa chỉ sau khi đổi ELF. Phiên gắn ID có thể thử nối lại
+Live Watch tối đa ba lần, không tự khởi động lại lệnh nạp.
 
-Đã có [extension MAGIC Debugger Tool](../04_extension_for_vscode/README.md) để cấu hình
-endpoint và tích hợp probe vào cấu hình debug của project. Dùng **Use MAGIC Wi-Fi
-Probe in Project**, rồi chọn profile MAGIC và bấm F5; ELF/toolchain/build lấy từ project.
-Phần `launch.json` bên dưới vẫn dùng được khi muốn tự cấu hình Cortex-Debug.
-Mã các thao tác PC được phát triển trong
-`04_extension_for_vscode`, độc lập với firmware ESP32 ở `01_source`.
+### Kiểm tra bản sao trước khi phục hồi
 
-- Mở thư mục **ứng dụng STM32** trong VS Code. Repo này chứa firmware probe ESP32;
-  file `01_source/build/stm32_wifi_probe.elf` không phải ELF cần dùng để debug STM32.
-- Nếu dùng mẫu Cortex-Debug thủ công bên dưới, cài [Cortex-Debug](https://marketplace.visualstudio.com/items?itemName=marus25.cortex-debug).
-  Máy hiện tại đã có bản 1.12.1; mẫu không yêu cầu cài lại.
-- Cần `arm-none-eabi-gdb`, `arm-none-eabi-objdump` và `arm-none-eabi-nm` trên PATH.
-  Máy hiện tại đã có các công cụ này trong
-  `C:/ST/STM32CubeCLT_1.19.0/GNU-tools-for-STM32/bin`.
-  Nếu VS Code chưa nhận PATH, mở lại VS Code hoặc thêm `armToolchainPath` trỏ tới
-  thư mục `bin` của bộ công cụ ARM trong cấu hình debug.
-- Build ứng dụng STM32 có debug symbols (`-g`), ưu tiên `-O0` hoặc `-Og` khi nghiệm thu.
-  ELF phải khớp firmware trên target; biến bị tối ưu hóa có thể không xem được.
-- Đấu SWDIO, SWCLK và GND theo [tài liệu phần cứng](05_hardware_and_local_ui.md).
-  Với F103C8: PA13 → GPIO4 (J4.2), PA14 → GPIO5 (J4.3), GND → J4.1.
-  nRST là dây tùy chọn; mẫu attach dưới đây tắt connect-under-reset để dùng hai dây SWD.
-  Target cần có nguồn và mức tín hiệu phù hợp với probe.
-- PC truy cập được IP probe: dùng IP từ console `status` khi qua router, hoặc
-  `192.168.4.1` khi PC nối AP của probe. Cổng mặc định là 2022.
-- Đóng các phiên ARM GDB/IDE khác trước khi kết nối; probe chỉ nhận một client.
+Dùng **Create backup** để lưu Flash. Giữ `backup.bin` và `backup.json` cùng nhau.
+**Browse backups → Verify backup offline** kiểm tra manifest, kích thước và SHA-256
+trên đĩa. Khi Restore, kiểm tra thêm đúng board, UID nếu có, địa chỉ và dung lượng.
+Nếu target generic thiếu UID, hai chip cùng loại có thể có cùng CPUID và layout.
 
-## 3. Cấu hình attach trong project STM32
+## 3. Attach trực tiếp bằng Cortex-Debug
+
+Dùng mẫu dưới đây khi cần kiểm tra GDB trực tiếp qua TCP 2022. Mẫu bỏ qua
+gateway, Discovery, kiểm tra ID và luồng backup của MAGIC. Đóng phiên GDB khác trước.
 
 Sao chép [launch.json mẫu](examples/vscode/launch.json) vào `.vscode/launch.json`
 của **project STM32**. Nếu đã có file này, ghép configuration và inputs vào file hiện có.
@@ -94,75 +76,23 @@ attach 1
 
 Mẫu dành cho một STM32 được scan thành target số 1. Scan phải nhận được target;
 nếu scan thất bại thì dừng và kiểm tra SWD/nguồn, không coi việc mở được TCP là debug thành công.
-`attach 1` dừng CPU để bắt đầu quan sát; mẫu không gửi `load` hoặc lệnh reset khi kết nối.
-Ứng dụng STM32 cần được nạp trước bằng quy trình đã kiểm chứng.
 
-`servertype` dùng `external` vì GDB server chạy trên ESP32 và được truy cập qua TCP.
-`overrideAttachCommands` thay lệnh `monitor halt` mặc định bằng trình tự BMD.
-Không thêm một lệnh `target extended-remote` nữa trong danh sách này.
+## 4. Kiểm tra và xử lý lỗi
 
-`preAttachCommands` cho phép GDB truy cập địa chỉ ngoài flash/RAM trong memory map,
-ví dụ thanh ghi CPUID, DBGMCU và flash-size. Lần thử ARM GDB mặc định chặn đọc
-`0xE000ED00`; thêm `set mem inaccessible-by-default off` đã đọc thành công.
-Thiết lập này cho phép truy cập, không tự thực hiện đọc hoặc ghi địa chỉ nào.
-
-## 4. Thao tác và tiêu chí nghiệm thu
-
-| Thao tác | VS Code | Kết quả cần xác nhận trên target |
-|---|---|---|
-| Đặt breakpoint | Nhấp lề editor hoặc F9 | Dừng đúng dòng thực thi |
-| Chạy tiếp / dừng | F5 / Pause | CPU đổi trạng thái đúng |
-| Step Over / Into / Out | F10 / F11 / Shift+F11 | Code và call stack cập nhật đúng |
-| Xem/sửa biến | Variables / Watch | Giá trị khớp bộ nhớ và kiểu trong ELF khi CPU dừng |
-| Xem stack/thanh ghi/bộ nhớ | Call Stack và các view của debugger | Nội dung phù hợp với vị trí dừng |
-
-Nghiệm thu đầu tiên trên F103, sau đó F411 theo [kế hoạch](04_development_plan.md).
-Dùng ứng dụng thử có biến đếm và lời gọi hàm để đối chiếu breakpoint, step và Watch.
-Số breakpoint/watchpoint phần cứng tùy MCU.
-
-Mẫu này tập trung vào attach và thao tác debug. **Chưa dùng nút Reset/Restart để nghiệm thu**:
-loại `external` mặc định gửi `monitor reset halt` theo OpenOCD; lệnh đó không phù hợp
-với hành vi reset của BMD. Cần cấu hình và thử trình tự reset riêng trên target trước
-khi thêm profile Reset/Restart và Flash + Debug.
-
-Đã thử `load`, `compare-sections`, readback, reset bằng `run` và hardware breakpoint tại
-`main` trên ví dụ F103 PC13. Các model/ứng dụng khác và profile Flash + Debug/Reset trong
-VS Code còn cần nghiệm thu riêng; kết quả ARM GDB không tự xác nhận toàn bộ thao tác IDE.
-
-SWO/SWV, RTT, Live Watch liên tục và RTOS task awareness chưa được cấu hình/nghiệm thu
-cho probe này. Watch khi CPU dừng thuộc luồng debug nền; thu mẫu liên tục là phần mở rộng.
-
-## 5. Chẩn đoán nhanh
-
-Có thể kiểm tra target mà chưa cần ELF bằng script sau, chạy từ `01_source`:
-
-```powershell
-& .\.tooling\python-env\Scripts\python.exe .\tools\test_stm32_debug.py 192.168.4.1
-```
-
-Thay IP theo `status`. Script yêu cầu scan thành công, attach target 1, kiểm tra
-CPUID/DBGMCU/flash-size, thanh ghi và đọc lặp lại flash/RAM; detach sẽ cho ứng dụng chạy lại.
-Không gửi lệnh ghi RAM, erase/program flash hoặc option bytes. Thêm `--exercise-core`
-để chạy thêm single-step, breakpoint phần cứng và continue/interrupt trên ứng dụng hiện có;
-thao tác này làm ứng dụng tiếp tục thực thi. `--clock 100000` dùng tốc độ thấp khi bring-up.
-Ngày 26/11 script đã chạy đạt trên STM32 nối thật với cả chế độ đọc và `--exercise-core`
-ở 400 kHz. ARM GDB cũng attach/đọc/single-step/detach thành công, không cần nạp lại STM32.
-
-Khi cần xem phản hồi điện của port, bật `CONFIG_PROBE_SWD_TRACE` trong menuconfig rồi
-build/nạp lại ESP32. Console in giới hạn mức pad đọc lại và ACK/data/parity cho mỗi scan.
-Mở monitor để thu log; tắt trace khi debug bình thường vì lấy mẫu/log ảnh hưởng timing.
-ACK=7 và dữ liệu toàn `1` không phải nhận dạng target hợp lệ. Log mức pad không thay thế
-được đo continuity hoặc oscilloscope trên PCB.
-
-| Hiện tượng | Kiểm tra |
+| Tình huống | Thao tác |
 |---|---|
-| Không tìm thấy GDB/objdump/nm | PATH hoặc `armToolchainPath`; dùng công cụ ARM, không dùng Xtensa GDB của ESP32 |
-| TCP không kết nối được | IP thật, mạng PC, cổng 2022, log `GDB ready` và client đang giữ probe |
-| TCP được nhưng scan lỗi | Nguồn/GND, SWDIO/SWCLK, pin map, clock SWD và model target |
-| Không hiện source hoặc biến | ELF đúng bản, debug symbols, mức tối ưu hóa và đường dẫn source |
-| Cần xem lệnh trao đổi | Thêm `"showDevDebugOutput": "raw"` vào configuration rồi xem Debug Console |
+| Không tìm được probe | Xem `status`, kiểm tra UDP 2023 và mạng cô lập client |
+| GDB kết nối được, scan trống | Kiểm tra nguồn target, GND, SWDIO/SWCLK và tần số |
+| Không dừng đúng dòng | Đối chiếu ELF, symbol, preset và source mapping với ảnh thực trên chip |
+| Live Watch mất mẫu | Kiểm tra TCP 2024, vùng RAM, trạng thái sleep và `diag` |
+| Mất Wi-Fi trong lúc nạp | Giữ backup và log, kiểm tra lại UID cùng trạng thái Flash trước khi quyết định phục hồi |
 
-## 6. Tham chiếu
+Bài thử C562 đã kiểm tra giao tiếp và workflow qua module từ VSIX.
+Để nghiệm thu IDE, chạy riêng hai adapter, Debug và Release, ghi lại số lần
+build/nạp, breakpoint, Watch, Step, Restart và Stop. Kiểm tra Attach giữ nguyên Flash.
+Xem [bảng kiểm chứng](09_integration_validation.md).
+
+## 5. Tài liệu tham chiếu
 
 - [Cortex-Debug: external GDB server](https://github.com/Marus/cortex-debug/wiki/External-gdb-server-configuration).
 - [Thuộc tính cấu hình Cortex-Debug](https://github.com/Marus/cortex-debug/blob/v1.12.1/debug_attributes.md).

@@ -35,7 +35,22 @@ phiên bản 3 hoặc phiên bản mới hơn. Repo được công khai theo l�
 Văn bản `LICENSE` hiện được lấy nguyên bản từ `COPYING` của MCUViewer-probe,
 là văn bản GNU GPLv3. Project không đổi giấy phép mã dependency thành giấy phép riêng.
 
-## Project STM32 dùng nghiệm thu
+## Extension và dữ liệu đối chiếu STM32
+
+- [Manifest extension](../04_extension_for_vscode/package.json) và
+  [lock file](../04_extension_for_vscode/package-lock.json) ghi dependency.
+  Extension dùng `jsonc-parser` để giữ comment khi sửa launch.json.
+  Giữ thông báo MIT của thư viện trong VSIX.
+- [Nguồn UID](../01_source/docs/uid_sources.json) và
+  [nguồn controller](../01_source/docs/controller_sources.json) ghi thông tin
+  đối chiếu header ST. Giữ nguồn gốc khi cập nhật fixture.
+- [Model 3D AI_PCB](../03_pcb/AI_PCB/3dmodels/README.md) có metadata và
+  thông báo riêng của từng nguồn.
+
+## Project STM32 trong lịch sử
+
+Mẫu ở [checkpoint trước khi dọn](https://github.com/nguyentriet0810/esp32-stm32-debug/tree/5ac13e4/05_stm32)
+không còn nằm trong cây làm việc hiện tại.
 
 `05_stm32/stm32f103_magic_cmake` được tạo bằng `cube ide-project-create`,
 ide-project-creator 1.2.0, pack STMicroelectronics.stm32f1xx_dfp 1.2.0.

@@ -27,7 +27,7 @@ một tick trước khi đóng socket và nhả quyền. Cơ chế một chủ S
 
 Với 0.8.5 và VSIX 0.9.0, đã kiểm tra ID, UID, hai vùng xóa, sao lưu
 524.288 byte và kiểm tra khả năng khôi phục. Hash đúng bản gốc của
-[lượt 0.8.5](C5_0_8_5_ACCEPTANCE.md). Esptool ghi riêng app tại
+[lượt 0.8.5](https://github.com/nguyentriet0810/esp32-stm32-debug/blob/5ac13e4/01_source/docs/C5_0_8_5_ACCEPTANCE.md). Esptool ghi riêng app tại
 `0x20000` và xác minh hash. Probe khởi động lại với cùng ID và IP.
 Với 0.9.0, bản sao ngay trước khi nạp ảnh thử có cùng SHA-256.
 

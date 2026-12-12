@@ -8,22 +8,17 @@ Firmware probe nằm trong `01_source`; thư mục này không được nạp v�
 
 ## Trạng thái và công cụ tương thích
 
-Cập nhật **12/12/2026** — MAGIC **v0.9.0**, hướng tới firmware **0.8.5** qua **ICD v1.4**. Extension hỗ trợ
+Cập nhật **12/12/2026** — MAGIC **v0.9.0**, dùng với firmware **0.9.0** qua **ICD v1.4**. Extension hỗ trợ
 đồng thời **Cortex-Debug** (`cortex-debug`) và **STM32CubeIDE for VS Code** (`stgdbtarget` /
 `stlinkgdbtarget` / `jlinkgdbtarget`), nhận diện động theo `<memory-map>` + `monitor magic_info identity-v1`
 (`target.identity` schema 1, **UID64 & UID96**, 6 kiểu mã hóa Flash signature và manifest backup v2
 lưu đủ geometry cho target ngoài registry, vẫn tương thích ngược backup v1 cũ và ảnh trống `0xFF`).
 
-| Thành phần | Vai trò và phạm vi đã kiểm tra |
-|---|---|
-| Cortex-Debug 1.12.1 | Giữ native debugger `cortex-debug`; F5 Debug/Release, ELF/source/Watch của project CMake đã đạt trên F103C8 |
-| STM32CubeIDE for VS Code, ST Generic GDB Server 1.5.1 | Giữ native debugger ST; profile ST-LINK/J-Link được tạo thêm bản MAGIC dùng `stgdbtarget`; F5 Debug/Release đã đạt trong môi trường không cài Cortex-Debug |
-| CMake Tools 1.26.0, CMake/Ninja | Build và chọn artifact theo preset; đã thử task CMake của Cortex và build API native của ST |
-| ARM GNU GDB | Kế thừa toolchain của project; đã thử GDB từ CubeCLT 1.19.0 và bundle ST `13.3.1+st.10` |
+[Kết quả trên PC](docs/VALIDATION_0_9_0.md) · [Kế hoạch](docs/ROADMAP.md)
 
-Bảng trên ghi lại các bài F5 của các bản trước. Với 0.9.0, cần kiểm thử lại
-trên mạch thật với từng debugger. Project mẫu nằm trong [05_stm32](../05_stm32/README.md).
-Báo cáo phần cứng firmware 0.8.5 dùng client VSIX 0.8.3.
+Firmware và VSIX 0.9.0 đã được thử cùng nhau trên NUCLEO-C562RE qua ARM GDB
+và module trong VSIX. Xem [báo cáo C562](../01_source/docs/C5_0_9_0_ACCEPTANCE.md).
+Cần nghiệm thu F5 riêng trên từng adapter với bản hiện tại.
 
 Driver Black Magic trên ESP32 và metadata của target quyết định khả năng nạp.
 Chọn **Inspect target** để xem dung lượng, UID, chế độ metadata và trạng thái flash.
@@ -217,11 +212,14 @@ Extension Development Host.
 
 Kiểm tra mạch thật chỉ đọc:
 
+Dùng địa chỉ của probe và ELF đúng với chương trình đang chạy trên target.
+
 ```powershell
-npm.cmd run smoke -- <probe-ip>
-node tools/gateway-smoke.js <probe-ip> D:\esp32_debug\05_stm32\.cache\stm32_pc13_blink\pc13_blink.elf
-.\tools\test-host.ps1 -Backend st -TrustedTestWorkspace -ProbeHost <probe-ip> `
-    -ElfPath D:\esp32_debug\05_stm32\.cache\stm32_pc13_blink\pc13_blink.elf
+$probeIp = Read-Host 'IP probe'
+$elf = Read-Host 'Đường dẫn ELF'
+npm.cmd run smoke -- $probeIp
+node tools/gateway-smoke.js $probeIp $elf
+.\tools\test-host.ps1 -Backend st -TrustedTestWorkspace -ProbeHost $probeIp -ElfPath $elf
 ```
 
 Runner dùng VS Code đã cài, dependency đã cài và user-data/extensions tách riêng
@@ -238,52 +236,11 @@ launch test, file ELF cũ được thay bằng dữ liệu không hợp lệ tr�
 nhận luồng nạp thực sự dùng kết quả build mới. Unit tests bao gồm JSONC, hook không
 tương thích, giới hạn ELF/flash, RSP bootstrap, hủy giữa startup và khóa liên tiến trình.
 
-## Kiểm chứng các phiên bản trước
-
-Ngày **27/11/2026**, v0.3.0 đạt **30 unit tests** và backup → restore toàn bộ flash
-F103C8 64 KiB trên mạch thật, checksum/readback khớp từng byte và giữ backup rollback.
-Ca lỗi sai UID, checksum, backup thiếu, hủy trước nạp, mất kết nối lúc nạp và
-readback sai có unit tests; chưa cố tình cắt nguồn/Wi-Fi giữa nạp trên mạch thật.
-Project CMake do ST sinh nằm trong [05_stm32](../05_stm32/README.md), tách khỏi
-firmware ESP32. Debug/Release build bằng ARM GNU đều đạt.
-
-Project này đã F5 Debug/Release trên F103C8 bằng cả Cortex-only và ST-only:
-ELF/symbol/source đúng preset, Watch `blink_ready=1`, một lần build native, một
-backup có UID/launch và không download lần hai từ adapter. Cortex dùng VS Code
-CMake task; ST dùng build API và GDB bundle native `13.3.1+st.10` của ST.
-Đây là project Empty CMake do ST tạo và thêm ứng dụng PC13; chưa phải bằng chứng
-cho mọi project CubeMX/HAL/RTOS hoặc các hook tùy biến. Chưa có phép đối chiếu
-với ST-LINK vật lý trên project này.
-
-Chạy bộ project thật (không truyền IP thì chỉ kiểm tra build/lệnh native):
-
-```powershell
-.\tools\test-host.ps1 -Backend cortex -RealProject -TrustedTestWorkspace
-.\tools\test-host.ps1 -Backend st -RealProject -TrustedTestWorkspace
-# Thêm -ProbeHost <ip> -FlashLaunch để ghi ELF Debug/Release và thử F5 trên F103.
-node tools/recovery-smoke.js <probe-ip>
-# Tùy chọn sau ghi lại đúng bank vừa đọc trên cùng chip và kiểm tra byte:
-node tools/recovery-smoke.js <probe-ip> --restore-current
-```
-
-Project suite dùng CMake Tools/ST build command thực và biến ELF/toolchain native,
-trong bản sao cache có đường dẫn chứa dấu cách. `-Packaged` kiểm tra bản VSIX đã cài.
-
-Kiểm chứng ngày **26/11/2026** trên VS Code **1.148.0**, Cortex-Debug **1.12.1**,
-ST Generic GDB Server **1.5.1**, ARM GDB từ STM32CubeCLT **1.19.0** và F103C8 64 KiB:
-
-| Môi trường | Đã kiểm tra trên mạch thật |
-|---|---|
-| Chỉ Cortex-Debug | F5 attach và launch; backup 64 KiB, readback verify, build một lần, source/Watch, Step Over, reset |
-| Chỉ bộ debug ST, không cài Cortex-Debug | Các kiểm tra attach/launch tương tự, giữ native ST DAP |
-| Cả hai cùng cài | Attach bằng từng debugger, source/function breakpoint, Step Over/Into/Out, reset, disconnect |
-
-**23 unit tests đạt**. Host tests cũng kiểm tra lựa chọn endpoint theo folder và
-thu hồi gateway khi preLaunchTask thất bại. Backup với đường dẫn chứa dấu cách đã
-được thử thật. Phạm vi kiểm chứng là firmware blink mẫu đi kèm; chưa xác nhận mọi
-project Cube tùy biến, chip khác, RTOS hoặc probe có dây khác trên phần cứng.
-VSIX v0.2.0 cũng đã được cài vào profile test riêng và chạy qua cả hai debugger;
-kiểm thử xác nhận extension được nạp từ bản cài, không phải từ source workspace.
+Tùy chọn `-RealProject` cần project mẫu `05_stm32/stm32f103_magic_cmake`
+từ [checkpoint](https://github.com/nguyentriet0810/esp32-stm32-debug/tree/5ac13e4/05_stm32).
+Giữ gói VSIX đã nghiệm thu trước khi đóng gói lại cùng phiên bản. Bộ hồi quy
+firmware đối chiếu SHA-256 của gói gốc. `npm run clean` chỉ dọn hai thư mục
+smoke và gateway-smoke, giữ nguyên dist và recovery.
 
 ## Mã nguồn
 
@@ -294,7 +251,7 @@ Xem thêm [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/ROADMAP.md](docs/R
 | `src/extension.js`, `src/controller.js` | Entry point VS Code, điều phối vòng đời, provider F5, theo dõi phiên |
 | `src/ui/probe-controls.js`, `src/ui/live-watch-view.js`, `src/ui/live-plotter.js`, `src/ui/dashboard-view.js` | Sidebar `Probe & Target`, View `Live Watch`, Webview **Live Plotter** và **Dashboard** |
 | `src/debug/project-debug.js`, `src/debug/launch-file.js` | Kế thừa cấu hình Cortex-Debug/ST và chèn JSONC vào `launch.json` |
-| `src/probe/discovery.js`, `src/probe/transport.js`, `src/probe/memory-map.js`, `src/probe/target-info.js`, `src/probe/live-watch.js` | Quét UDP LAN (ICD v1.3), Transport + phục hồi DHCP, parse `<memory-map>` XML & `monitor magic_info` (đối chiếu signature + UID chuẩn), Live Watch client |
+| `src/probe/discovery.js`, `src/probe/transport.js`, `src/probe/memory-map.js`, `src/probe/target-info.js`, `src/probe/live-watch.js` | Quét UDP LAN (ICD v1.4), Transport + phục hồi DHCP, parse `<memory-map>` XML & `monitor magic_info` (đối chiếu signature + UID chuẩn), Live Watch client |
 | `src/probe/gateway.js`, `src/probe/rsp.js` | Bootstrap BMD, chẩn đoán Check/Scan nhanh đo latency rồi relay RSP cho native GDB |
 | `src/probe/probe-lock.js` | Khóa sở hữu theo `probeId`/endpoint giữa các process/cửa sổ MAGIC |
 | `src/probe/probe-service.js`, `src/probe/workflows.js`, `src/probe/gdb.js` | Chạy ARM GDB batch, chẩn đoán và nạp đa dòng STM32 có backup/readback |

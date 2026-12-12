@@ -1,9 +1,10 @@
 # microSD SPI/FAT
 
-Đồng bộ trạng thái 27/11/2026. Component `probe_sd` cung cấp truy cập thẻ qua SPI2
-trên PCB revision C / REV 1.0. Firmware chính đã báo **SD MOUNTED** trên PCB COM9
-ngày 26/11; còn nghiệm thu đầy đủ I/O, thẻ lỗi/tháo thẻ và hoạt động đồng thời với GDB.
-Host tests mô phỏng không thay cho các bài thử phần cứng này; xem [báo cáo tích hợp](09_integration_validation.md).
+Firmware 0.9.0 dùng [probe_sd](../01_source/components/probe_sd/) với SPI2
+trên [AI_PCB](../03_pcb/AI_PCB/AI_PCB.kicad_pro). Ngày 13/12/2026, netlist J5
+khớp với cấu hình Debug. Lần ghi nhận **SD MOUNTED** trên COM9 ngày 26/11
+là kết quả trước đây. Vẫn cần kiểm tra đọc ghi, lỗi thẻ và chạy đồng thời với
+GDB và Live Watch trên bản hiện tại. Xem [báo cáo tích hợp](09_integration_validation.md).
 
 ## Phần cứng và cấu hình
 
@@ -28,7 +29,10 @@ Thẻ cần có filesystem FAT hỗ trợ bởi FatFs, ví dụ FAT32. Firmware 
 khi khởi động nếu có thẻ. Thiếu thẻ, lỗi thẻ hoặc filesystem không hợp lệ không dừng
 Wi-Fi/GDB/UI. Firmware không format, phân vùng, xóa hoặc ghi file thử khi khởi động.
 
-## Lệnh UART console
+## Lệnh console
+
+Với bản Debug qua `dev.ps1`, mở monitor USB Serial/JTAG tại J1.
+Với cấu hình CLI mặc định, nhập lệnh qua UART0 tại J2.
 
 | Lệnh | Chức năng |
 |---|---|
@@ -39,7 +43,7 @@ Wi-Fi/GDB/UI. Firmware không format, phân vùng, xóa hoặc ghi file thử kh
 | `sd read TEST.TXT` | Đọc tối đa 256 byte đầu file |
 | `sd write ...` | Tạo file mới và ghi payload, cú pháp trong ví dụ bên dưới |
 
-Ví dụ gửi nguyên văn trên UART:
+Nhập từng dòng trong monitor. Chỉ dùng tên `TEST.TXT` nếu file chưa tồn tại.
 
 ```text
 sd
@@ -83,14 +87,14 @@ Ma trận cần nghiệm thu trên PCB thật (mốc MOUNTED chưa đóng các b
 5. Thử tên không hợp lệ, file thiếu, file lớn hơn 256 byte và thư mục nhiều mục.
 6. Unmount/mount lặp, thẻ lỗi/filesystem không hợp lệ và tháo thẻ: không panic;
    phục hồi bằng cắm lại và `sd mount`. Tránh tháo trong lúc ghi.
-7. Dùng SD trong khi có phiên GDB để kiểm tra ảnh hưởng nguồn, timing SWD và mạng.
+7. Dùng SD trong khi có phiên GDB và Live Watch để kiểm tra ảnh hưởng nguồn, timing SWD và mạng.
 
 Chức năng nạp STM32 trực tiếp từ file trên thẻ chưa được triển khai trong cập nhật này.
 
 ## Kiểm tra trên máy phát triển
 
 ```powershell
-& .\01_source\.tooling\python\python.exe .\01_source\tools\test_sd_host.py
+& .\01_source\.tooling\python-env\Scripts\python.exe .\01_source\tools\test_sd_host.py
 ```
 
 Runner dùng GCC host, có thể chỉ định `--cc <đường-dẫn-gcc>`. Mã production được compile

@@ -15,8 +15,9 @@ const root = path.resolve(__dirname, '..');
 const option = name => { const index = process.argv.indexOf(name); return index < 0 ? undefined : process.argv[index + 1]; };
 const output = path.resolve(option('--output') || path.join(root, '.cache/system-regression/f401-restore'));
 assert(output.toLowerCase().startsWith((root + path.sep).toLowerCase()), 'Output must stay within 01_source');
-const originalManifest = option('--backup-manifest') || JSON.parse(fs.readFileSync(
-    path.join(root, '.cache/firmware-0.8.2/f4-acceptance/state.json'))).originalManifest;
+const originalManifest = option('--backup-manifest');
+assert(originalManifest && !originalManifest.startsWith('--') && fs.statSync(originalManifest, { throwIfNoEntry: false })?.isFile(),
+    'Specify the original backup with --backup-manifest <path-to-backup.json>');
 const stateFile = path.join(output, 'state.json');
 const state = { extension: extension.version, extensionRoot: extension.root, restored: false, tests: {} };
 fs.mkdirSync(output, { recursive: true });
