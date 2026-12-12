@@ -53,10 +53,11 @@ void platform_nrst_set_val(bool assert_reset)
 #if CONFIG_PROBE_NRST_GPIO >= 0
     (void)gpio_set_level((gpio_num_t)CONFIG_PROBE_NRST_GPIO, assert_reset ? 0U : 1U);
 #endif
+    /* Without a wired nRST, the backend can only query the requested state. */
     reset_asserted = assert_reset;
 }
 /**
- * @brief Return the last requested reset state, rather than sampling target voltage.
+ * @brief Return the last requested reset state. This port has no reset readback.
  * @return true when reset was last requested asserted.
  */
 bool platform_nrst_get_val(void)

@@ -8,7 +8,8 @@
  * @brief Fallback Wi-Fi AP and station provisioning API.
  *
  * Credentials are stored in NVS; event callbacks publish copied state snapshots. Connection and
- * DHCP completion happen asynchronously.
+ * DHCP completion happen asynchronously. A station disconnect leaves the local AP
+ * available to correct a saved profile through the phone portal.
  */
 #ifndef PROBE_NETWORK_H
 #define PROBE_NETWORK_H

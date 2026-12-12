@@ -212,6 +212,8 @@ static void ui_task(void *context)
         const uint8_t committed_oled = probe_ui_settings_oled_committed_percent(&settings);
         if ((committed_oled != stored_oled_percent) && (now_us >= next_oled_save_us))
         {
+            /* Retry contention after one second and storage errors after five. Keep the last
+             * saved value unchanged until commit succeeds so the latest choice stays pending. */
             next_oled_save_us = now_us + INT64_C(1000000);
             if (probe_debug_configuration_lock())
             {

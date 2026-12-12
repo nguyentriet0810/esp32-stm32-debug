@@ -193,6 +193,7 @@ static esp_err_t oled_initialize_controller(void)
         0xdbU, 0x35U, /* SH1106 power-on VCOM deselect setting. */
         0xa4U, 0xa6U, /* Display RAM contents with normal pixel polarity. */
     };
+    /* Clear even the hidden columns before applying the visible panel offset. */
     static const uint8_t empty_page[SH1106_RAM_COLUMNS] = {0};
     esp_err_t result =
         esp_lcd_panel_io_tx_param(oled_io, 0xae, configuration, sizeof(configuration));

@@ -113,4 +113,32 @@ config PROBE_GDB_PORT
     int "GDB TCP port"
     range 1024 65535
     default 2022
+config PROBE_GDB_CONNECT_TIMEOUT_MS
+    int "GDB first-packet timeout (ms)"
+    range 1000 60000
+    default 5000
+    help
+        Close a new GDB socket if no complete RSP packet arrives within this budget.
+        An established debugger can remain paused without an application idle timeout.
+config PROBE_FRAME_TIMEOUT_MS
+    int "GDB/Live Watch incomplete-frame timeout (ms)"
+    range 1000 60000
+    default 5000
+    help
+        Absolute time budget from the start of an incomplete RSP/NDJSON frame.
+        Additional bytes do not extend the budget. Complete frames reset it.
+config PROBE_DISCOVERY_PORT
+    int "MAGIC LAN discovery UDP port"
+    range 1024 65535
+    default 2023
+    help
+        Replies to MAGIC_DISCOVER_V1 with factory-MAC identity, firmware version,
+        GDB TCP port, Wi-Fi mode, station RSSI and debug/configuration busy state.
+config PROBE_LIVE_WATCH_PORT
+    int "Live Watch MEM-AP TCP port"
+    range 1024 65535
+    default 2024
+    help
+        Read-only NDJSON ping/read channel. Requests go through the existing SWD owner.
+        Must differ from the GDB TCP port. No target halt/reset is used for sampling.
 endmenu

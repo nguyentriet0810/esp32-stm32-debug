@@ -19,6 +19,8 @@
 #include "nvs_flash.h"
 #include "probe_network.h"
 #include "probe_debug.h"
+#include "probe_discovery.h"
+#include "probe_live_watch.h"
 #include "probe_console.h"
 #include "probe_local_ui.h"
 #include "probe_sd.h"
@@ -29,7 +31,8 @@
  * @brief Validate the board and start the application services in dependency order.
  * @pre ESP-IDF startup has initialized memory and the configured console.
  * @note Runs in the ESP-IDF main task. A missing or failed SD mount is logged and startup
- *       continues; required service errors use the application fatal-error policy.
+ *       continues. Live Watch, discovery and the Wi-Fi portal also fail independently.
+ *       Required service errors use the application fatal-error policy.
  */
 void app_main(void);
 
@@ -48,6 +51,7 @@ void app_main(void)
     esp_err_t storage = nvs_flash_init();
     if ((storage == ESP_ERR_NVS_NO_FREE_PAGES) || (storage == ESP_ERR_NVS_NEW_VERSION_FOUND))
     {
+        /* Rebuilding the default NVS partition also drops stored Wi-Fi and UI settings. */
         ESP_ERROR_CHECK(nvs_flash_erase());
         storage = nvs_flash_init();
     }
@@ -55,6 +59,17 @@ void app_main(void)
     ESP_ERROR_CHECK(storage);
     ESP_ERROR_CHECK(probe_network_start());
     ESP_ERROR_CHECK(probe_debug_start());
+    /* Keep direct GDB access available if optional LAN services fail to start. */
+    const esp_err_t live_watch = probe_live_watch_start();
+    if (live_watch != ESP_OK)
+    {
+        ESP_LOGW("probe_app", "Live Watch unavailable: %s", esp_err_to_name(live_watch));
+    }
+    const esp_err_t discovery = probe_discovery_start();
+    if (discovery != ESP_OK)
+    {
+        ESP_LOGW("probe_app", "LAN discovery unavailable: %s", esp_err_to_name(discovery));
+    }
     const esp_err_t wifi_setup = probe_wifi_setup_start();
 
     if (wifi_setup != ESP_OK)

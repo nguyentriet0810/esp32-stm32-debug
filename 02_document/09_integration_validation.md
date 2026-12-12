@@ -1,6 +1,52 @@
-# Kiểm tra firmware tích hợp 0.1.0-dev1
+# Kiểm chứng tích hợp firmware và MAGIC extension
 
-Ngày: 30/10/2026. Bản phát triển, chưa phát hành MVP đã nghiệm thu trên STM32.
+Đồng bộ trạng thái: **27/11/2026**. Bằng chứng mới nhất dưới đây được thu ngày
+**26/11/2026**; lần cập nhật tài liệu này không phải một lượt thử phần cứng mới.
+Firmware `0.1.0-dev1` và MAGIC extension `0.2.0` có vòng phiên bản riêng.
+MVP chưa nghiệm thu đầy đủ; mốc MCUViewer/acquisition vẫn chưa triển khai.
+
+## Trạng thái hiện tại
+
+| Hạng mục | Bằng chứng và giới hạn |
+|---|---|
+| Probe | PCB revision C / REV 1.0, ESP32-S3 N16R8, USB COM9; DevKit COM13 là bộ thử nền trước đó |
+| STM32 đã thử | F103C8T6, flash-size signature 64 KiB, SRAM 20 KiB; SWDIO GPIO4, SWCLK GPIO5, GND chung; chưa dùng nRST/SWO vật lý |
+| SWD/GDB | Scan/attach, identity, đọc thanh ghi/RAM/flash, breakpoint, run/interrupt, step và detach đạt ở clock yêu cầu 400 kHz; chưa đo tần số/dạng sóng thực |
+| Nạp F103 | Firmware PC13 mẫu: backup đầy đủ 64 KiB, load/compare-sections, readback so byte, reset và chạy đạt; không suy ra hỗ trợ chip/dung lượng khác |
+| MAGIC v0.2.0 | 23 unit tests đạt; profile giữ native Cortex-Debug hoặc ST Generic DAP, kế thừa build/ELF/toolchain và giữ cấu hình có dây |
+| Cortex-only và ST-only | F5 attach/launch, build một lần, source/Watch/call stack, Step Over, reset/disconnect đạt; ST-only không cần Cortex-Debug |
+| Cả hai debugger cùng cài | Attach bằng từng debugger, source/function breakpoint, Step Over/Into/Out, reset/disconnect đạt; multi-root và build thất bại được kiểm tra |
+| VSIX đã cài | Đạt các bài attach/native debug nêu trên khi nạp từ bản cài trong profile test, không lấy runtime từ source workspace |
+| OLED / microSD | Firmware chính báo OLED ONLINE, SD MOUNTED; chưa thay cho nghiệm thu đủ encoder/kính hiển thị, SD I/O và tải đồng thời với debug |
+
+Môi trường extension: VS Code **1.148.0**, Cortex-Debug **1.12.1**, ST Generic GDB
+Server **1.5.1**, ARM GDB từ STM32CubeCLT **1.19.0**. Thử nghiệm dùng firmware blink
+mẫu; project Cube/Cortex tùy biến, phiên dài, mất AP thật và phục hồi sau gián đoạn nạp
+vẫn nằm trong [roadmap](04_development_plan.md#6-công-việc-kế-tiếp).
+
+Phần mềm nạp của extension giới hạn standalone F103 medium-density 64/128 KiB tại
+`0x08000000`; chip 128 KiB chưa được thử thật. Backup được lưu nhưng **chưa có lệnh
+Restore Backup**. Live Watch, SWO/RTT, RTOS proxy và nhiều lõi chưa hỗ trợ qua gateway.
+Unit test mất socket/khóa liên tiến trình không thay cho thử mất Wi-Fi hoặc mất target
+trên mạch trong lúc đang ghi flash.
+
+Kết quả Extension Host cục bộ ở `04_extension_for_vscode/.cache/vscode-test/`:
+
+| Báo cáo ngày 26/11 | Phạm vi đã đạt |
+|---|---|
+| `result-20261126-231433-305.json` | Cortex-only attach/launch, backup/readback và folder scope |
+| `result-20261126-231606-542.json` | ST-only attach/launch, backup/readback và folder scope |
+| `result-20261126-232004-706.json` | Cả hai cùng cài, Step Over/Into/Out, reset, folder scope và cleanup khi build lỗi |
+| `result-20261126-232247-579.json` | Các bài native debug trên VSIX đã cài; folder scope và cleanup khi build lỗi |
+
+Artifact/log/backup giữ cục bộ, không commit. Mã và hướng dẫn chạy lại nằm trong
+[extension README](../04_extension_for_vscode/README.md#phát-triển-và-kiểm-thử).
+
+## Nhật ký kiểm tra theo thời điểm
+
+Các mục còn lại giữ diễn biến từng lượt thử. Các câu như "chưa nối target", "chưa
+nạp" hoặc địa chỉ IP trong một lượt là trạng thái tại thời điểm đó; hiện trạng tổng hợp
+ở trên. Bài nền bắt đầu ngày 30/10/2026, trước khi có kết quả F103/extension ngày 26/11.
 
 ## Bring-up Wi-Fi/SWD với STM32F103C8T6 — 26/11/2026
 
@@ -127,7 +173,8 @@ BMD upstream hiện gán memory map flash 128 KiB cho nhóm F1 medium-density, t
 signature trên target báo 64 KiB; RAM map là 20 KiB. Chưa thay upstream hoặc nghiệm thu
 khả năng ghi vùng flash vượt dung lượng báo cáo. Lần thử này không ghi flash STM32,
 không thay option bytes, không ghi thử dữ liệu RAM và không dùng nRST/SWO.
-Chưa nghiệm thu flash/load/verify, reset phần cứng hoặc debug theo source/Watch với ELF khớp.
+Tại lượt chỉ đọc này chưa nghiệm thu flash/load/verify, reset phần cứng hoặc source/Watch;
+kết quả nạp và native VS Code sau đó được ghi ở mục tiếp theo và bảng hiện trạng đầu tài liệu.
 
 Log cục bộ: `01_source/.cache/swd-f103-20261126-after-diodes/` gồm `restore-probe.log`,
 `read-rsp.log`, `core-rsp.log`, `arm-gdb-rsp.log` và console tương ứng.
@@ -136,7 +183,7 @@ Log cục bộ: `01_source/.cache/swd-f103-20261126-after-diodes/` gồm `restor
 ### Nạp STM32F103C8: PC13 chu kỳ 500 ms
 
 Người dùng yêu cầu nạp ứng dụng LED PC13. Đã tạo source độc lập tại
-`01_source/examples/stm32f103_pc13_blink/`, build bằng ARM GCC 13.3.1, C17,
+`05_stm32/stm32f103_pc13_blink/` (đã chuyển từ `01_source/examples`), build bằng ARM GCC 13.3.1, C17,
 `-Og -g3`, warnings-as-errors và analyzer. Linker giới hạn 64 KiB flash / 20 KiB RAM.
 App dùng HSI 8 MHz, SysTick 1 ms; PC13 active-low, sáng 250 ms / tắt 250 ms.
 
@@ -158,7 +205,8 @@ Backup và artifact giữ cục bộ, không đưa vào Git.
 Đây là lần nạp STM32 đã được người dùng yêu cầu rõ ràng. Không thay option bytes,
 không dùng mass erase, không ghi flash/NVS ESP32 trong phép thử này.
 Log: `01_source/.cache/stm32-pc13-20261126/{backup,flash,verify}-gdb.log` và console tương ứng.
-Mã mẫu/ELF giúp tiếp tục debug source/biến; giao diện VS Code vẫn chưa được chạy để nghiệm thu.
+Tại lượt nạp này chưa chạy giao diện VS Code. Các bài Extension Host/native debugger
+được thực hiện sau đó trong ngày 26/11 và đã tổng hợp ở đầu tài liệu.
 
 ## Tích hợp microSD — 15/11/2026
 
@@ -282,15 +330,63 @@ gcc -std=c11 -Wall -Wextra -Werror -Wconversion -Wsign-conversion -pedantic -I 0
 
 Host hiện có GCC 6.3, test dùng C11 subset; compiler target vẫn C17/GNU17 như quy chuẩn.
 
-## Phạm vi còn cần nghiệm thu
+## Backup/restore và project CMake — 27/11/2026
 
-- STM32F103/F411/H503/C562: chưa có model nào được xác nhận scan/attach/RAM/flash/debug thực tế.
-  Driver được chọn khi build không bảo đảm mọi part number trong một dòng đều dùng được.
-- Chưa đo dạng sóng, turnaround, parity và tần số SWD thực tế; clock báo là giá trị danh định.
-- Chưa thử OLED/encoder vật lý, tốc độ xoay, số cạnh/nấc, nhiễu và lỗi I2C sau khi đã online.
-- Chưa thử mất AP thật, mất target giữa flash, phiên chạy dài hoặc đo tốc độ RAM/flash.
-- Chưa có acquisition MCUViewer, SWO capture, JTAG, USB/CMSIS-DAP, VTref/chuyển mức hoặc OTA.
-- Menu contrast/timeout và lưu clock NVS chưa triển khai. Mật khẩu Wi-Fi lưu NVS chưa mã hóa.
-- Chưa đánh giá MISRA đầy đủ; warnings/analyzer, Doxygen và hồ sơ ngoại lệ không thay checker.
+MAGIC v0.3.0 thêm Create/Restore F103 Flash Backup. Backup gồm toàn bộ application
+flash và manifest UID 96 bit, CPUID/device ID, dung lượng, địa chỉ, thời gian,
+SHA-256. Backup và manifest được kiểm tra/lưu xong trước GDB job có lệnh `load`.
+Job ghi kiểm tra lại UID/chip/dung lượng; restore tạo backup rollback riêng.
 
-Bước kế tiếp: đấu STM32F103 theo tài liệu phần cứng và nghiệm thu SWD/GDB trên target thật.
+Trên F103C8 64 KiB qua PCB COM9/Wi-Fi/SWD 400 kHz: backup, restore toàn bank bằng
+ELF bọc BIN, `compare-sections` và readback 65.536 byte khớp từng byte; rollback
+khớp bank trước restore. Báo cáo cục bộ ở extension `.cache/recovery/2026-11-27T02-23-16.935Z/`.
+30 unit tests đạt, gồm dữ liệu hỏng/thiếu, sai UID, hủy trước load, lỗi kết nối khi
+load và readback sai. Chưa cố tình cắt Wi-Fi/nguồn trong lúc erase/program trên mạch.
+BIN v0.2 không có metadata nguồn gốc không được tự động restore; flash trống/hỏng
+có thể backup nhưng chưa có luồng restore ngoài ảnh standalone bootable F103.
+
+Theo yêu cầu phân chia source, firmware STM32 nằm trong `05_stm32`; `01_source`
+dành cho ESP32. Project `stm32f103_magic_cmake` do CLI ST tạo có startup/linker/
+metadata ST, CMake/Ninja và preset Debug/Release. ARM GCC build đạt cả hai
+(1.232/1.028 byte load tương ứng). Bản sao kiểm thử có đường dẫn chứa dấu cách.
+Cortex-only đã F5 bằng build task thật, đúng ELF từng preset, source và
+Watch `blink_ready=1`, một build task/launch, một backup UID hợp lệ/launch.
+ST-only cũng đã F5 Debug/Release, giải đúng ELF và GDB bundle `13.3.1+st.10` qua
+command native, Watch `blink_ready=1`, một lần gọi build API/launch và không nạp
+hai lần. Báo cáo source riêng: `result-20261127-094055-328.json` (Cortex),
+`result-20261127-094437-941.json` (ST) trong extension `.cache/vscode-test/`.
+VSIX v0.3.0 đã cài vào profile riêng cũng đạt đủ bốn lượt Cortex/ST × Debug/Release,
+một build native và một backup UID mỗi lượt, source/Watch đúng và không nạp hai lần.
+Báo cáo `result-20261127-094931-552.json` xác nhận extension được nạp từ bản cài;
+12 file runtime khớp byte với source đã kiểm tra.
+Kết thúc bài thử, chính bản cài v0.3.0 đã restore bank firmware ban đầu từ backup
+đầu phiên, thay cho ứng dụng CMake vừa thử; readback toàn bộ 65.536 byte khớp
+backup gốc và có rollback riêng. Báo cáo ở extension `.cache/final-restore/result.json`.
+Project là Empty CMake do ST sinh rồi thêm PC13, chưa đại diện mọi project
+CubeMX/HAL/RTOS hoặc phép đối chiếu với ST-LINK vật lý.
+
+Đã sửa việc profile folder che mất cấu hình có dây trong `.code-workspace` khi
+MAGIC liệt kê lựa chọn. Project dùng `cmake.getLaunchTargetPath` cùng task build
+riêng: tránh kích hoạt build khi giải biến và tránh cache ngắn theo tên target
+của `cmake.launchTargetPath` trong CMake Tools 1.26.0 khi đổi preset nhanh.
+
+## Phạm vi còn cần nghiệm thu — đồng bộ 27/11/2026
+
+- F103C8 đã đạt mẫu PC13 và bước đầu project CMake do ST sinh; F103 128 KiB, F411/H503/C562 chưa
+  được công bố đạt. Driver có trong build không bảo đảm mọi part number dùng được.
+- Thử đúng workflow project Cube/Cortex: chọn build target, Debug/Release, ELF/symbol,
+  toolchain và hook thực tế; có bộ đối chiếu cấu hình có dây khi đủ phần cứng.
+- Restore Backup đã kiểm tra đúng UID/chip/vùng ghi và full-bank verify; còn bài mất
+  AP/target thật giữa flash, hủy nạp và phục hồi sau gián đoạn trên mạch.
+- Chưa đo dạng sóng, turnaround, parity và tần số SWD thực tế; clock báo là danh định.
+- OLED đã ONLINE và lưu OLED % NVS đã có; còn nghiệm thu kính/encoder, cạnh/nấc,
+  nhiễu, lỗi I2C và ảnh hưởng khi debug. SWD Settings trên OLED còn là lựa chọn RAM,
+  chưa áp dụng backend/lưu NVS; clock qua console áp dụng thật nhưng chỉ lưu RAM.
+- SD đã MOUNTED; còn kiểm tra I/O, thẻ lỗi/tháo thẻ, nguồn và hoạt động đồng thời GDB.
+- Còn phiên dài, số lần reconnect có mục tiêu, heap/watchdog và số đo RAM/flash/Pause/Step.
+- Chưa có MCUViewer acquisition, SWO capture, JTAG, USB/CMSIS-DAP, VTref/chuyển mức,
+  OTA ESP32 hoặc nạp STM32 độc lập từ SD. Mật khẩu Wi-Fi NVS hiện chưa mã hóa.
+- Chưa đánh giá MISRA đầy đủ; warnings/analyzer và hồ sơ ngoại lệ không thay checker.
+
+Bước kế tiếp là mở rộng ma trận project và nghiệm thu phục hồi sau gián đoạn thật,
+đo độ ổn định; giữ tiêu chí và ma trận model ở [roadmap](04_development_plan.md).

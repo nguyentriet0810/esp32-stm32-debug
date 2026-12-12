@@ -13,7 +13,8 @@
  * @brief Platform identity and status hooks visible to upstream BMD.
  *
  * Keep this header free of ESP-IDF headers: upstream CONFIG_* names must remain isolated from
- * sdkconfig.h. Status-state macros intentionally perform no hardware I/O.
+ * sdkconfig.h. Status macros consume their arguments without driving LEDs. The
+ * PLATFORM_HAS_CUSTOM_COMMANDS switch exposes platform_cmd_list from probe_monitor.c.
  */
 
 #ifndef PLATFORM_H
@@ -22,6 +23,7 @@
 #include "timing.h"
 
 #define PLATFORM_IDENT "(NETWORK PROBE ESP32-S3) "
+#define PLATFORM_HAS_CUSTOM_COMMANDS
 
 /* The local UI reports status; these upstream LED macros deliberately perform no I/O. */
 #define SET_RUN_STATE(state)                                                                       \

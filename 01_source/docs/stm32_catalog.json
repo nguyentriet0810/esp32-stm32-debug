@@ -1,0 +1,254 @@
+{
+  "date": "2026-12-12",
+  "counting": "Series/subseries rows; L4+, H7R/S and WB0 are separate rows. MP15 is counted separately from MCU rows. Not a count of orderable part numbers.",
+  "families": [
+    {
+      "series": "C0",
+      "source": "stm32g0.c",
+      "probe": "stm32g0_probe",
+      "profile": "STM32C0",
+      "examples": "C011, C031, C051, C071, C09x"
+    },
+    {
+      "series": "C5",
+      "source": "stm32h5.c",
+      "probe": "stm32c5_probe",
+      "profile": "STM32C5",
+      "examples": "C53x/54x, C55x/56x, C59x/5Ax",
+      "hardware": "NUCLEO-C562RE DEV_ID 0x44e on 0.9.0 with VSIX 0.9.0: 15 checks passed, 512 KiB two-bank Flash, 128 KiB RAM/aliases, debug/reset without nRST, WFI/WFE, Live Watch auto-reconnect and full original restore. Prior 0.8.5 with VSIX 0.8.3 passed 13 checks",
+      "note": "Other C5 variants, bank swap and security/protection states not silicon tested; see C5_0_9_0_ACCEPTANCE.md"
+    },
+    {
+      "series": "F0",
+      "source": "stm32f1.c",
+      "probe": "stm32f1_probe",
+      "profile": "STM32F0",
+      "examples": "F030/F03, F04, F05, F070/F07, F09"
+    },
+    {
+      "series": "F1",
+      "source": "stm32f1.c",
+      "probe": "stm32f1_probe",
+      "profile": "STM32F1",
+      "examples": "Low/medium/high/XL, value-line, connectivity",
+      "hardware": "F1 medium-density DEV_ID 0x410, 64 KiB Flash / 20 KiB RAM: 0.8.5 regression on the same H503-tested binary; flash/debug/WFI-WFE/Live Watch/reconnect/offset and full original restore passed; other F1 variants not silicon tested"
+    },
+    {
+      "series": "F2",
+      "source": "stm32f4.c",
+      "probe": "stm32f4_probe",
+      "profile": "STM32F2",
+      "examples": "F20x/F21x"
+    },
+    {
+      "series": "F3",
+      "source": "stm32f1.c",
+      "probe": "stm32f1_probe",
+      "profile": "STM32F3",
+      "examples": "F3 device-ID branches in stm32f1_probe"
+    },
+    {
+      "series": "F4",
+      "source": "stm32f4.c",
+      "probe": "stm32f4_probe",
+      "profile": "STM32F4",
+      "examples": "F40x/41x, F42x/43x, F401B/C/D/E, F410, F411, F412, F413/423, F446, F469/479",
+      "hardware": "F411 DEV_ID 0x431 on 0.8.5: 17 checks, Flash/debug/WFI-WFE/Live Watch/reconnect/offset and full 512 KiB original restore passed on the same H503/F1 binary; F401 DEV_ID 0x433 on 0.8.4, F401 silicon regression on 0.8.5 pending",
+      "note": "One TCP 2024 connection timeout retained; 100 reconnects/service passed on recheck without firmware or timeout changes; cause not established; see F4_0_8_5_REGRESSION.md"
+    },
+    {
+      "series": "F7",
+      "source": "stm32f4.c",
+      "probe": "stm32f4_probe",
+      "profile": "STM32F7",
+      "examples": "F72x/73x, F74x/75x, F76x/77x",
+      "note": "F72x signature/UID layout and descriptor client guards implemented; variant silicon HIL pending"
+    },
+    {
+      "series": "G0",
+      "source": "stm32g0.c",
+      "probe": "stm32g0_probe",
+      "profile": "STM32G0",
+      "examples": "G03/4, G05/6, G07/8, G0B/C"
+    },
+    {
+      "series": "G4",
+      "source": "stm32l4.c",
+      "probe": "stm32l4_probe",
+      "profile": "STM32G4",
+      "examples": "G43, G47, G49"
+    },
+    {
+      "series": "H5",
+      "source": "stm32h5.c",
+      "probe": "stm32h5_probe",
+      "profile": "STM32H5",
+      "examples": "H503, H523/533, H56x/57x",
+      "hardware": "NUCLEO-H503RB on 0.8.5: UID/map, full 128 KiB Flash, both-bank erase/write/verify, RAM boundaries/aliases, core debug, software reset without nRST and WFI/WFE; H523/533/H56x/57x silicon not tested"
+    },
+    {
+      "series": "H7",
+      "source": "stm32h7.c",
+      "probe": "stm32h7_probe",
+      "profile": "STM32H7",
+      "examples": "H74x/75x and H7A3/B3/B0 device-ID branches",
+      "note": "H7A/B descriptor guards implemented; variant silicon, multiple cores, RAM apertures and security need coverage"
+    },
+    {
+      "series": "H7R/S",
+      "source": "stm32h7rs.c",
+      "probe": "stm32h7rs_probe",
+      "profile": "STM32H7RS",
+      "examples": "H7Rx/Sx",
+      "note": "UID96 at 0x08fff800; 64 KiB internal Flash fixed by verified DEV_ID 0x485; external flash separate; identity-v1 client required",
+      "uid_bits": 96,
+      "client_metadata_required": true
+    },
+    {
+      "series": "L0",
+      "source": "stm32l0.c",
+      "probe": "stm32l0_probe",
+      "profile": "STM32L0",
+      "examples": "L0 device-ID branches"
+    },
+    {
+      "series": "L1",
+      "source": "stm32l0.c",
+      "probe": "stm32l1_probe",
+      "profile": "STM32L1",
+      "examples": "L1 categories selected by DEV_ID",
+      "note": "Category-specific UID/size decoding and descriptor guards implemented; category silicon HIL pending"
+    },
+    {
+      "series": "L4",
+      "source": "stm32l4.c",
+      "probe": "stm32l4_probe",
+      "profile": "STM32L4",
+      "examples": "L41x, L43x, L45x, L47x, L49x"
+    },
+    {
+      "series": "L4+",
+      "source": "stm32l4.c",
+      "probe": "stm32l4_probe",
+      "profile": "STM32L4",
+      "examples": "L4Rx device-ID branches"
+    },
+    {
+      "series": "L5",
+      "source": "stm32l4.c",
+      "probe": "stm32l4_probe",
+      "profile": "STM32L5",
+      "examples": "L55; TrustZone-dependent access",
+      "note": "UID96/size profile; access may be restricted by TrustZone; identity-v1 client required",
+      "uid_bits": 96,
+      "client_metadata_required": true
+    },
+    {
+      "series": "U0",
+      "source": "stm32g0.c",
+      "probe": "stm32g0_probe",
+      "profile": "STM32U0",
+      "examples": "U031, U0x3",
+      "note": "UID96 with U031/U073/U083 layout selected by backend part ID; requires identity-v1 client guards",
+      "uid_bits": 96,
+      "client_metadata_required": true
+    },
+    {
+      "series": "U3",
+      "source": "stm32l4.c",
+      "probe": "stm32l4_probe",
+      "profile": "STM32U3",
+      "examples": "U356/366, U375/385, U3B5/3C5",
+      "note": "UID96 verified across ST U335/345/356/366/375/385/396/3A6/3B5/3C5 headers; identity-v1 client required",
+      "uid_bits": 96,
+      "client_metadata_required": true
+    },
+    {
+      "series": "U5",
+      "source": "stm32l4.c",
+      "probe": "stm32l4_probe",
+      "profile": "STM32U5",
+      "examples": "U535/545, U575/585, U59x/5Ax, U5Fx/5Gx",
+      "note": "Bank size, TrustZone and large memories need additional coverage; profile alone is not full device validation"
+    },
+    {
+      "series": "WB",
+      "source": "stm32l4.c",
+      "probe": "stm32l4_probe",
+      "profile": "STM32WB",
+      "examples": "WB1x, WB35/55; security-dependent access"
+    },
+    {
+      "series": "WB0",
+      "source": "stm32wb0.c",
+      "probe": "stm32wb0_probe",
+      "profile": "STM32WB0",
+      "examples": "WB0 driver",
+      "note": "Real UID64, packed 32-bit flash-size register, NVM base 0x10040000 corrected in guarded backend copy; requires UID64/identity-v1 client",
+      "uid_bits": 64,
+      "client_metadata_required": true
+    },
+    {
+      "series": "WL",
+      "source": "stm32l4.c",
+      "probe": "stm32l4_probe",
+      "profile": "STM32WL",
+      "examples": "WLxx; security-dependent access"
+    },
+    {
+      "series": "MP15 Cortex-M4",
+      "source": "stm32mp15.c",
+      "probe": "stm32mp15_cm4_probe",
+      "profile": "STM32MP15",
+      "examples": "M4 debug domain of MP15",
+      "kind": "mpu-core",
+      "note": "UID96 available; no internal Flash/signature and no boot-media programmer; can_flash remains false",
+      "uid_bits": 96,
+      "client_metadata_required": true,
+      "uid_only": true
+    },
+    {
+      "series": "WBA",
+      "source": "probe_stm32wba.c",
+      "probe": "stm32wba_probe",
+      "local": true,
+      "profile": "STM32WBA",
+      "examples": "WBA2/5/6; NS unprotected Flash",
+      "uid_bits": 96,
+      "client_metadata_required": true,
+      "note": "Native controller, host register-model tests; no silicon HIL. Conservative family RAM intersection; RDP/TZEN states expose no Flash callbacks; WBA6 geometry above 128 pages/bank rejected"
+    },
+    {
+      "series": "WL3",
+      "source": "probe_stm32wl3.c",
+      "probe": "stm32wl3_probe",
+      "local": true,
+      "profile": "STM32WL3",
+      "examples": "WL3 AP part 0x027; 2 KiB erase, word programming",
+      "uid_bits": 64,
+      "client_metadata_required": true,
+      "note": "Native controller checked against ST IRQRAW/size layout; no silicon HIL; secure/SWD-disabled state exposes no Flash callbacks"
+    }
+  ],
+  "missing_or_different_transport": [
+    {
+      "series": "N6",
+      "reason": "Excluded by user request",
+      "excluded": true
+    },
+    {
+      "series": "MP2 and MP15 Cortex-A7",
+      "reason": "Not enabled in this Cortex-M/SWD build; MP15 M4 support does not imply other cores or boot media"
+    },
+    {
+      "series": "STM8",
+      "reason": "Requires a SWIM implementation and transport; current probe implements SWD, not SWIM"
+    }
+  ],
+  "sources": [
+    "https://www.st.com/en/microcontrollers-microprocessors/stm32-32-bit-arm-cortex-mcus.html",
+    "https://www.st.com/en/development-tools/st-link-v2.html"
+  ],
+  "profile_only": [],
+  "scope": "All ST chip families are the long-term goal; N6 explicitly excluded. UID profiles do not create missing SWIM/MPU/external-flash transports."
+}

@@ -2,8 +2,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createProbeConfiguration, runtimeConfiguration, flashImage, validateProbeConfiguration } = require('../src/project-debug');
-const { addConfiguration } = require('../src/launch-file');
+const { createProbeConfiguration, runtimeConfiguration, flashImage, validateProbeConfiguration } = require('../src/debug/project-debug');
+const { addConfiguration } = require('../src/debug/launch-file');
 const jsonc = require('jsonc-parser');
 
 test('adding a probe profile preserves wired JSONC, comments and compounds', () => {
@@ -69,4 +69,43 @@ test('probe-specific user startup hooks require review instead of being lost or 
     assert.doesNotThrow(() => validateProbeConfiguration(config));
     assert.throws(() => validateProbeConfiguration({ ...config, postAttachCommands: ['monitor reset halt'] }), /Review/);
     assert.throws(() => validateProbeConfiguration({ ...config, liveWatch: { enabled: true } }), /single-connection/);
+});
+
+test('both Cortex-Debug and STM32CubeIDE for VS Code (stgdbtarget) generate valid runtime profiles for new STM32C5/H5/C0 targets', () => {
+    const cortexBase = {
+        name: 'Debug C5 (Cortex-Debug)', type: 'cortex-debug', request: 'launch',
+        cwd: '${workspaceFolder}', executable: '${workspaceFolder}/build/c5.elf',
+        device: 'STM32C5A3', svdFile: '${workspaceFolder}/STM32C5A3.svd',
+        servertype: 'openocd', configFiles: ['interface/stlink.cfg'], preLaunchTask: 'Build'
+    };
+    const cortexMagic = createProbeConfiguration(cortexBase).config;
+    assert.equal(cortexMagic.type, 'cortex-debug');
+    assert.equal(cortexMagic.servertype, 'external');
+    assert.equal(cortexMagic.device, 'STM32C5A3');
+    assert.equal(cortexMagic.svdFile, cortexBase.svdFile);
+    assert.equal(cortexMagic.preLaunchTask, 'Build');
+    assert.doesNotThrow(() => validateProbeConfiguration(cortexMagic));
+    const cortexRuntime = runtimeConfiguration(cortexMagic, 34567, 180, 'gw-1', 15);
+    assert.equal(cortexRuntime.gdbTarget, '127.0.0.1:34567');
+    assert.equal(cortexRuntime.request, 'launch');
+    assert.equal(cortexRuntime.postLaunchCommands[0], 'set remotetimeout 15');
+
+    const stBase = {
+        name: 'Debug H5 (STM32CubeIDE)', type: 'stlinkgdbtarget', request: 'launch',
+        cwd: '${workspaceFolder}', preBuild: '${command:st-stm32-ide-debug-launch.build}',
+        deviceName: 'STM32H563ZI', deviceCore: 'Cortex-M33', runEntry: 'main',
+        imagesAndSymbols: [{ imageFileName: '${workspaceFolder}/build/h5.elf' }]
+    };
+    const stMagic = createProbeConfiguration(stBase).config;
+    assert.equal(stMagic.type, 'stgdbtarget');
+    assert.equal(stMagic.deviceName, 'STM32H563ZI');
+    assert.equal(stMagic.deviceCore, 'Cortex-M33');
+    assert.equal(stMagic.preBuild, stBase.preBuild);
+    assert.doesNotThrow(() => validateProbeConfiguration(stMagic));
+    const stRuntime = runtimeConfiguration(stMagic, 34568, 180, 'gw-2', 15);
+    assert.equal(stRuntime.request, 'attach');
+    assert.equal(stRuntime.serverHost, '127.0.0.1');
+    assert.equal(stRuntime.serverPort, '34568');
+    assert.equal(stRuntime.initCommands[0], 'set remotetimeout 15');
+    assert.deepEqual(stRuntime.imagesAndSymbols, [{ symbolFileName: '${workspaceFolder}/build/h5.elf', symbolOffset: '' }]);
 });

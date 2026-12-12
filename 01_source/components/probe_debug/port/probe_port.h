@@ -33,6 +33,7 @@ void probe_swd_set_frequency(uint32_t hz);
  * @brief Read the selected nominal SWD clock.
  * @return Frequency in Hz, limited by startup calibration.
  * @pre Call from the core-1 owner after successful port initialization.
+ * @note Reports the cycle budget. Interrupts can lengthen individual wire pulses.
  */
 uint32_t probe_swd_get_frequency(void);
 /**

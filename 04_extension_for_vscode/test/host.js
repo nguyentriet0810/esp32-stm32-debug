@@ -15,6 +15,61 @@ async function waitFor(predicate, message, milliseconds = 30000) {
     throw new Error(message);
 }
 
+// Exercise the installed controller and actual loopback TCP/UDP services without a board.
+async function checkMockLan(controller, report) {
+    const net = require('node:net');
+    const { startMockProbe } = require('../tools/mock-probe');
+    const { attachConfiguration, createProbeConfiguration } = require('../src/debug/project-debug');
+    const [first, folder] = vscode.workspace.workspaceFolders;
+    const settings = vscode.workspace.getConfiguration('magicProbe', folder.uri);
+    const mock = await startMockProbe({ chip: 'wb06', port: 0, discoveryPort: 0, liveWatchPort: 0 });
+    const scoped = { host: '127.0.0.1', port: 1, discoveryPort: mock.discoveryPort, probeId: 'magic-mock01',
+        configurations: ['Mock attach'] };
+    const before = Object.fromEntries(Object.keys({ ...scoped, liveWatchPort: 0 }).map(k => [k, settings.inspect(k).workspaceFolderValue]));
+    const backends = process.env.MAGIC_PROBE_TEST_BACKEND;
+    try {
+        for (const [key, value] of Object.entries(scoped)) {
+            await settings.update(key, value, vscode.ConfigurationTarget.WorkspaceFolder);
+        }
+        report.mockLan = [];
+        for (const type of backends === 'both' ? ['cortex-debug', 'stlinkgdbtarget'] :
+            [backends === 'st' ? 'stlinkgdbtarget' : 'cortex-debug']) {
+            const { config } = createProbeConfiguration({ name: 'Wired', type, request: 'launch',
+                executable: 'symbols.elf', program: 'symbols.elf', preLaunchTask: 'Do not run' }, 'Mock attach');
+            const attach = attachConfiguration(config);
+            assert.equal(await controller.resolveDebug(first, attach), attach);
+            const runtime = await controller.resolveDebug(folder, attach);
+            const gateway = controller.gateways.get(runtime.__magicProbeGateway).gateway;
+            assert.equal(runtime.request, 'attach');
+            assert.equal(gateway.reset, false);
+            assert.equal(runtime.preLaunchTask, undefined);
+            const local = net.createConnection({ host: '127.0.0.1', port: gateway.port });
+            let reply = '';
+            local.on('data', data => { reply += data; });
+            local.on('error', error => { report.localError = error.message; });
+            try {
+                local.write('$?#3f');
+                await waitFor(() => reply.includes('$T05#'), 'No RSP relay from mock', 5000);
+                assert.equal(controller.dashboardState().pending, false);
+                assert.equal(controller.rawSettings(folder).port, mock.rspPort);
+                assert.equal(controller.rawSettings(folder).liveWatchPort, mock.liveWatchPort);
+                assert.notEqual(controller.rawSettings(first).port, mock.rspPort);
+                await controller.disconnect();
+                assert.equal(controller.gateways.size, 0);
+                report.mockLan.push(runtime.type);
+            } finally { local.destroy(); }
+        }
+        report.folderScope = true;
+        report.disconnected = true;
+    } finally {
+        await controller.closePendingGateways();
+        await mock.close();
+        for (const [key, value] of Object.entries(before)) {
+            await settings.update(key, value, vscode.ConfigurationTarget.WorkspaceFolder);
+        }
+    }
+}
+
 async function run() {
     const report = { trusted: vscode.workspace.isTrusted, version: vscode.version, backends: [] };
     const reportFile = process.env.MAGIC_PROBE_TEST_REPORT;
@@ -46,7 +101,7 @@ async function run() {
         }
         report.activated = extension.isActive;
         const commands = await vscode.commands.getCommands(true);
-        for (const name of ['configure', 'useProbe', 'startProjectDebug', 'checkConnection', 'scanTarget', 'flashElf']) {
+        for (const name of ['configure', 'useProbe', 'startProjectDebug', 'attach', 'restart', 'disconnect', 'checkConnection', 'scanTarget', 'flashElf', 'createBackup', 'restoreBackup']) {
             assert(commands.includes(`magicProbe.${name}`), name);
         }
         assert(controller.tree.getChildren().length >= 5);
@@ -60,7 +115,7 @@ async function run() {
             const config = vscode.workspace.getConfiguration('magicProbe', folder.uri);
             await config.update('host', process.env.MAGIC_PROBE_TEST_HOST, vscode.ConfigurationTarget.WorkspaceFolder);
             await config.update('gdbPath', process.env.MAGIC_PROBE_TEST_GDB || '', vscode.ConfigurationTarget.WorkspaceFolder);
-            const { resolveGdb } = require('../src/config');
+            const { resolveGdb } = require('../src/core/config');
             const gdb = resolveGdb(process.env.MAGIC_PROBE_TEST_GDB);
             const elf = process.env.MAGIC_PROBE_TEST_ELF;
             const buildDir = path.join(directory, 'build');
@@ -85,7 +140,7 @@ async function run() {
             report.connection = (await controller.checkConnection()).endpoint;
             report.targets = await controller.scan();
             report.target = await controller.inspect();
-            const source = path.resolve(elf, '../../../examples/stm32f103_pc13_blink/main.c');
+            const source = path.resolve(__dirname, '../../05_stm32/stm32f103_pc13_blink/main.c');
             const breakpoint = new vscode.SourceBreakpoint(new vscode.Location(vscode.Uri.file(source), new vscode.Position(110, 0)));
             vscode.debug.addBreakpoints([breakpoint]);
             const types = backend === 'both' ? ['cortex-debug', 'stgdbtarget'] : [backend === 'st' ? 'stgdbtarget' : 'cortex-debug'];
@@ -200,7 +255,7 @@ async function run() {
                         assert.equal(added.length, 1, 'one launch must create exactly one full backup');
                         backupPath = path.join(backupRoot, added[0], 'backup.bin');
                         assert.equal((await fs.stat(backupPath)).size, 65536);
-                        const { parseElf, verifyReadback } = require('../src/elf');
+                        const { parseElf, verifyReadback } = require('../src/core/elf');
                         verifyReadback(parseElf(await fs.readFile(builtElf)), await fs.readFile(path.join(backupRoot, added[0], 'readback.bin')));
                     } else { assert.equal(added.length, 0, 'attach must not invoke the programming workflow'); }
                     report.backends.push({ type, request, ...values, buildOnce: true, stepOver: true, stepIntoOut: true, nativeReset: true, backupPath });
@@ -236,6 +291,8 @@ async function run() {
             await controller.finishGateway(resolved.__magicProbeGateway);
             report.folderScope = true;
             report.disconnected = true;
+        } else {
+            await checkMockLan(controller, report);
         }
         report.passed = true;
     } catch (error) {

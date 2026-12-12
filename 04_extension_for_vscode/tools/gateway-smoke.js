@@ -2,10 +2,10 @@
 'use strict';
 // Feasibility test: the unmodified GDB client uses target remote after BMD bootstrap.
 const path = require('node:path');
-const { ProbeGateway } = require('../src/gateway');
-const { validateSettings, resolveGdb } = require('../src/config');
-const { runGdb } = require('../src/gdb');
-const { quoteGdb } = require('../src/workflows');
+const { ProbeGateway } = require('../src/probe/gateway');
+const { validateSettings, resolveGdb } = require('../src/core/config');
+const { runGdb } = require('../src/probe/gdb');
+const { quoteGdb } = require('../src/probe/workflows');
 async function main() {
     const config = validateSettings({ host: process.argv[2] });
     const elf = process.argv[3];

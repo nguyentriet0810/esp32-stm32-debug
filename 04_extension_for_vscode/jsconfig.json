@@ -1,0 +1,21 @@
+{
+    "compilerOptions": {
+        "module": "commonjs",
+        "target": "ES2022",
+        "moduleResolution": "node",
+        "checkJs": false,
+        "allowJs": true,
+        "resolveJsonModule": true,
+        "baseUrl": "."
+    },
+    "include": [
+        "src/**/*.js",
+        "test/**/*.js",
+        "tools/**/*.js"
+    ],
+    "exclude": [
+        "node_modules",
+        ".cache",
+        "dist"
+    ]
+}

@@ -8,7 +8,8 @@
  * @brief Local OLED and encoder menu API.
  *
  * The UI task owns display operations, restores/persists OLED contrast and handles local setup.
- * Optional display failures are reported without stopping the debug service.
+ * Startup drains encoder events before showing the menu. Display failures are
+ * reported without stopping the debug service.
  */
 #ifndef PROBE_LOCAL_UI_H
 #define PROBE_LOCAL_UI_H

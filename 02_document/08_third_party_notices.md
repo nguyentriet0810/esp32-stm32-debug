@@ -34,3 +34,11 @@ phiên bản 3 hoặc phiên bản mới hơn. Repo được công khai theo l�
 
 Văn bản `LICENSE` hiện được lấy nguyên bản từ `COPYING` của MCUViewer-probe,
 là văn bản GNU GPLv3. Project không đổi giấy phép mã dependency thành giấy phép riêng.
+
+## Project STM32 dùng nghiệm thu
+
+`05_stm32/stm32f103_magic_cmake` được tạo bằng `cube ide-project-create`,
+ide-project-creator 1.2.0, pack STMicroelectronics.stm32f1xx_dfp 1.2.0.
+Startup, syscall và sysmem do ST sinh giữ nguyên copyright/thông báo điều khoản
+của ST trong từng file; không gán lại SPDX GPL cho các file đó. `Src/main.c`
+được lấy từ ví dụ gốc PC13 của repo, mang GPL-3.0-or-later.

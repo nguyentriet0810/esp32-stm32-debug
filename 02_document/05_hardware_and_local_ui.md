@@ -1,7 +1,9 @@
 # Phần cứng và giao diện điều khiển tại probe
 
-Trạng thái: **driver SH1106 cập nhật 25/11/2026; pin firmware đã đối chiếu schematic PCB revision C ngày
-13/11/2026, chưa nghiệm thu ngoại vi/target thật trên PCB**.
+Trạng thái đồng bộ **27/11/2026**: pin firmware theo schematic PCB revision C; OLED
+SH1106 đã ONLINE trên PCB COM9 và F103C8 đã đạt debug/nạp mẫu PC13 ngày 26/11.
+Kính hiển thị/encoder, dạng sóng SWD và ảnh hưởng UI khi debug còn cần nghiệm thu đầy đủ.
+Xem [báo cáo kiểm chứng](09_integration_validation.md) để tách kết quả lịch sử và hiện tại.
 
 ## 1. Yêu cầu đã xác nhận
 
@@ -433,7 +435,7 @@ UI với host được chốt trước khi triển khai chức năng này.
 - Lỗi hoặc thiếu OLED được báo qua log, timeout/retry có giới hạn; debug vẫn có thể tiếp tục.
 - Khi host đang nạp flash hoặc sở hữu phiên debug, UI chỉ thực hiện các thao tác được dịch vụ cho phép.
 
-### Đấu STM32 cho bài thử đầu tiên
+### Đấu STM32F103 cho cấu hình đã thử
 
 | ESP32-S3 | STM32 |
 |---|---|

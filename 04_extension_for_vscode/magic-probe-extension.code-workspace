@@ -28,6 +28,7 @@
         "tasks": [
             { "label": "Extension: Check", "type": "process", "command": "node", "args": ["tools/check.js"], "problemMatcher": [] },
             { "label": "Extension: Test", "type": "shell", "command": "npm test", "problemMatcher": [], "group": "test" },
+            { "label": "Extension: Verify", "type": "shell", "command": "npm run verify", "problemMatcher": [] },
             { "label": "Extension: Package VSIX", "type": "shell", "command": "npm run package", "problemMatcher": [] }
         ]
     }

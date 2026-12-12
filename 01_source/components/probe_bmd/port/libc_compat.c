@@ -10,7 +10,8 @@
  * @brief Newlib-compatible stdio entry points for the BMD adapter.
  *
  * Forwards integer-variant symbol names to the configured libc stdio implementation. Formatting,
- * allocation and error results follow that implementation.
+ * allocation and error results follow that implementation. Variadic wrappers create
+ * and close a local va_list. The two v-prefixed wrappers borrow the caller's list.
  */
 
 #include "libc_compat.h"

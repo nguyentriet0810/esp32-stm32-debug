@@ -542,6 +542,7 @@ bool probe_ui_settings_wifi_update(probe_ui_settings_t *settings, const probe_ui
 /** @brief Hand off one web-mode toggle; the live snapshot remains authoritative. */
 bool probe_ui_settings_wifi_setup_take(probe_ui_settings_t *settings, bool *enabled)
 {
+    /* Consume the request once. The service may refuse it if a scan just started. */
     const bool requested = settings->wifi_setup_requested;
     if (requested)
     {

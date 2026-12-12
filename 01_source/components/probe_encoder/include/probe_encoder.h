@@ -8,7 +8,8 @@
  * @brief Queued encoder and button input API.
  *
  * The sampling task debounces the physical inputs and sends bounded events to the UI queue
- * without accessing SWD or I2C.
+ * without accessing SWD or I2C. A short press is reported on release after 20 ms
+ * debounce. Holding the button for 750 ms produces a single Back action.
  */
 #ifndef PROBE_ENCODER_H
 #define PROBE_ENCODER_H

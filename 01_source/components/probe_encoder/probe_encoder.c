@@ -76,6 +76,7 @@ static void encoder_task(void *context)
             raw_button = button;
             changed_us = now;
         }
+        /* Debounce for 20 ms before starting the hold timer on the active-low switch. */
         if ((raw_button != stable_button) && ((now - changed_us) >= INT64_C(20000)))
         {
             stable_button = raw_button;
@@ -91,6 +92,7 @@ static void encoder_task(void *context)
         }
         if ((stable_button == 0) && !hold_sent && ((now - pressed_us) >= INT64_C(750000)))
         {
+            /* Consume the press here so release cannot also select the highlighted item. */
             hold_sent = true;
             encoder_emit(PROBE_ENCODER_BACK);
         }

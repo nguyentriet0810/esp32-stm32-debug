@@ -478,6 +478,8 @@ static esp_err_t setup_post_wifi(httpd_req_t *request)
     setup_status.gateway[0] = '\0';
     portEXIT_CRITICAL(&setup_lock);
     setup_job_t job = {.credentials = credentials};
+    /* On success the worker inherits the configuration reservation and a copy of
+     * the credentials. On failure the HTTP handler must release the reservation. */
     const bool queued = xQueueSend(setup_queue, &job, 0U) == pdTRUE;
     (void)memset(&job, 0, sizeof(job));
     (void)memset(&credentials, 0, sizeof(credentials));

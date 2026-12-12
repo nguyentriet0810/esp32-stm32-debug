@@ -8,6 +8,20 @@
 /01_source/sdkconfig.vscode
 /01_source/sdkconfig.vscode.old
 /01_source/managed_components/
+/01_source/build-*/
+
+# Local STM32 build trees and machine-specific IDE metadata.
+/05_stm32/**/build/
+/05_stm32/**/build-*/
+/06_test/**/build-*/
+/06_test/stm32f103_wifi_demo/project-description.json
+CMakeUserPresets.json
+
+# Local test workspaces, tool caches and flash recovery data.
+.cache/
+/01_source/backups/
+/04_extension_for_vscode/backups/
+*.vsix
 
 # Keep the SDK as a pinned Git submodule. Installed binaries stay local.
 /01_source/.tooling/*
@@ -19,6 +33,8 @@
 # Local KiCad history and user interface state.
 .history/
 *.kicad_prl
+/03_pcb/**/*-backups/
+/03_pcb/**/~*.lck
 /03_pcb/layout_manual.rar
 
 # Local credentials and editor state.
@@ -34,6 +50,10 @@ __pycache__/
 *.py[cod]
 *.bin
 *.elf
+*.hex
+*.o
+*.obj
+*.su
 *.map
 *.log
 *.tmp

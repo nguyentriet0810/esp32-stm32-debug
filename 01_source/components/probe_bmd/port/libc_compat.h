@@ -54,6 +54,7 @@ extern "C"
      * @param[in] format Non-NULL printf-style format string.
      * @param[in] args Initialized argument list matching format; apply normal va_list rules.
      * @return Required character count excluding the terminator, or a negative error.
+     * @note Use va_copy before forwarding if the arguments must be traversed again.
      */
     int vsniprintf(char *str, size_t size, const char *format, va_list args);
     /**

@@ -19,5 +19,6 @@ function elfFixture(size = 64) {
     buffer.writeUInt32LE(0x20005000, 256); buffer.writeUInt32LE(0x08000021, 260);
     return buffer;
 }
-const target = { cpuid: 0x411fc231, deviceId: 0x00006410, flashKiB: 64 };
-module.exports = { elfFixture, target };
+const target = { cpuid: 0x411fc231, deviceId: 0x00006410, flashKiB: 64, uid: '123456780123456789abcdef' };
+const inspection = `MAGIC_CPUID=0x411fc231\nMAGIC_DEVICE_ID=0x6410\nMAGIC_FLASH_KIB=64\nMAGIC_UID=${target.uid}\nMAGIC_INSPECT_OK`;
+module.exports = { elfFixture, target, inspection };

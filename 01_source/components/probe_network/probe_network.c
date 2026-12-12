@@ -165,6 +165,7 @@ esp_err_t probe_network_start(void)
     }
     if (result == ESP_OK)
     {
+        /* Keep the station awake to reduce interactive GDB packet latency. */
         (void)esp_wifi_set_ps(WIFI_PS_NONE);
         ESP_LOGI(network_tag, "AP ready: ssid=%s ip=192.168.4.1", ap_name);
         /* AP access data follows the board UI specification; router credentials stay in NVS. */
@@ -226,6 +227,7 @@ esp_err_t probe_network_provision(const char *ssid, const char *password)
                 (void)memcpy(config.sta.password, password, password_length);
                 config.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
                 /* Suppress reconnect callbacks until the replacement profile is installed. */
+                /* Suppress automatic reconnect while replacing the active station profile. */
                 atomic_store(&station_enabled, false);
                 probe_state_network(false, ssid, "192.168.4.1");
                 (void)esp_wifi_disconnect();

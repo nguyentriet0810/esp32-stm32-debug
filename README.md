@@ -51,6 +51,8 @@ esp32-stm32-debug/
 │   ├── test/                # Kiểm thử tự động và Extension Host
 │   ├── tools/               # Profile phát triển, smoke test và đóng gói VSIX
 │   └── README.md            # Hướng dẫn phát triển và sử dụng extension
+├── 05_stm32/                # Project STM32 để thử nghiệm probe và extension
+│   └── stm32f103_magic_cmake/ # Project CMake STM32F103C8, Debug/Release
 ├── LICENSE
 └── README.md
 ```
@@ -68,11 +70,17 @@ Hướng dẫn chi tiết nằm trong [Build và bộ công cụ](02_document/02
 ## Phần mềm PC và extension VS Code
 
 [04_extension_for_vscode](04_extension_for_vscode/README.md) chứa phần điều khiển trên PC:
-MAGIC v0.2.0 tích hợp probe ESP32 Wi-Fi/SWD vào **Cortex-Debug hoặc bộ debug ST**
+MAGIC v0.3.0 tích hợp probe ESP32 Wi-Fi/SWD vào **Cortex-Debug hoặc bộ debug ST**
 đang dùng trong project. Chọn **Use MAGIC Wi-Fi Probe in Project**, rồi dùng cấu hình
 MAGIC trong Run and Debug và bấm F5. Build/ELF/toolchain được kế thừa; cấu hình có dây
 được giữ lại. Luồng launch F103 có backup đầy đủ và readback verify. Firmware ESP32
 được phát triển trong `01_source`.
+
+Tools có **Create/Restore F103 flash backup**; backup mới gắn UID và SHA-256,
+được kiểm tra và lưu trước khi nạp. Restore 64 KiB đã thử trên F103C8 thật.
+
+Các project firmware STM32 dùng để nghiệm thu nằm riêng trong
+[05_stm32](05_stm32/README.md), bắt đầu với STM32F103C8 CMake.
 
 Mở môi trường phát triển extension bằng profile riêng **MAGIC Probe Extension Dev**:
 
@@ -105,6 +113,10 @@ Dung lượng đã phân bổ; các luồng OTA, lưu ảnh STM32 và mount FAT 
 
 ## Trạng thái
 
+Đồng bộ **27/11/2026** theo bằng chứng ngày 26/11; firmware `0.1.0-dev1` và
+MAGIC extension `0.3.0` có vòng phiên bản riêng. MVP chưa nghiệm thu đầy đủ;
+mốc firmware/acquisition MCUViewer vẫn chưa triển khai.
+
 Firmware **0.1.0-dev1** đã từng được build và nạp lên ESP32-S3 N16R8 DevKit ở COM13.
 Đã kiểm tra flash 16 MB, PSRAM 8 MB, kết nối Wi-Fi TRIET và GDB/TCP trên phần cứng thật.
 Backend Black Magic Debug và SWD port đã tích hợp; thử quét khi chưa có target trả lỗi
@@ -116,6 +128,10 @@ và scan Wi-Fi đã build/nạp, lưu profile và kết nối lại router thậ
 Ping tới hotspot Windows hiện không có phản hồi ICMP; kết nối TCP tới probe vẫn hoạt động.
 STM32F103C8 đã đạt scan/attach, breakpoint, step và nạp/verify ví dụ LED PC13 500 ms
 qua ARM GDB/Wi-Fi/SWD ở 400 kHz. Timing SWD và đầy đủ thao tác encoder còn cần đo/thử thêm.
+MAGIC v0.2.0 đã đạt F5 attach/launch bằng Cortex-Debug và bộ ST trên mẫu đó, gồm
+backup/readback, source/Watch/call stack, breakpoint/step/reset và VSIX đã cài.
+Ngày 27/11, v0.3.0 bổ sung backup UID/SHA-256 và restore 64 KiB trên cùng F103C8,
+đọc lại khớp từng byte; các project STM32 chuyển sang `05_stm32`.
 MCUViewer acquisition, SWO và USB/CMSIS-DAP ở các mốc sau.
 Xem [kết quả kiểm tra và giới hạn](02_document/09_integration_validation.md).
 
@@ -176,6 +192,10 @@ Kiến trúc, vòng đời phiên và luồng debug/nạp firmware theo từng k
 
 Kế hoạch các giai đoạn, đầu ra và tiêu chí nghiệm thu:
 [Kế hoạch phát triển](02_document/04_development_plan.md).
+
+Ưu tiên kế tiếp: mở rộng project CubeMX/HAL/RTOS, phục hồi sau gián đoạn thật,
+đo độ ổn định/timing SWD, rồi mở rộng F411 và hoàn thiện sử dụng/phát hành.
+UI/encoder và SD I/O được nghiệm thu song song; acquisition/SWO/USB ở các mốc sau.
 
 Pin map và giao diện OLED/encoder:
 [Phần cứng và giao diện tại probe](02_document/05_hardware_and_local_ui.md).

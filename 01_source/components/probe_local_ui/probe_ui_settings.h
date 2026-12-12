@@ -87,7 +87,8 @@ typedef struct
 /**
  * @brief Start on Flash with REMOTE, SWD, WiFi and 50 percent contrast selected.
  * @param[out] settings Non-NULL caller-owned model, retained by the caller.
- * @note SWD defaults: 400 kHz, nRST enabled, 100 ms reset pulse, SWO disabled.
+ * @note The UI starts with 400 kHz, nRST enabled, a 100 ms pulse and SWO disabled.
+ *       Actual pin availability depends on the board configuration.
  *       Task context only; no hardware or persistent configuration is changed.
  */
 void probe_ui_settings_init(probe_ui_settings_t *settings);

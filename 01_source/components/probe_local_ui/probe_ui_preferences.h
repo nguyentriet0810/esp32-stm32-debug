@@ -9,6 +9,7 @@
  * @param[out] percent Non-NULL output; written only on success, validated by the UI model.
  * @return ESP_OK, ESP_ERR_NVS_NOT_FOUND for an unset preference, or an SDK read error.
  * @pre NVS is initialized. Called by the display-owning task before menu interaction.
+ * @note Pass the byte to probe_ui_settings_oled_restore to reject obsolete presets.
  */
 esp_err_t probe_ui_preferences_oled_load(uint8_t *percent);
 /**

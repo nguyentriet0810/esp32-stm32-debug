@@ -1,6 +1,6 @@
 # Debug STM32 bằng VS Code qua probe ESP32 Wi-Fi
 
-Ngày cập nhật: 26/11/2026. Project giữ debugger **Cortex-Debug hoặc STM32CubeIDE for VS Code**.
+Ngày cập nhật: 27/11/2026. Project giữ debugger **Cortex-Debug hoặc STM32CubeIDE for VS Code**.
 Mục tiêu là đặt breakpoint, chạy/dừng, step theo dòng C/C++, xem/sửa biến, thanh ghi,
 bộ nhớ và call stack. Các ví dụ cấu hình thủ công bên dưới dùng Cortex-Debug.
 
@@ -14,11 +14,16 @@ profile ST-only không yêu cầu cài Cortex-Debug. Phạm vi và phiên bản 
 trong [README extension](../04_extension_for_vscode/README.md#kiểm-chứng).
 Xem [phạm vi đã kiểm tra](09_integration_validation.md).
 
+Ngày 27/11, v0.3.0 đã có backup UID/SHA-256 và restore toàn bank F103C8 64 KiB
+đọc lại khớp từng byte. [Project CMake trong 05_stm32](../05_stm32/stm32f103_magic_cmake/README.md)
+đã đạt F5 Debug/Release bằng Cortex-only/ST-only, build một lần và lấy đúng ELF/GDB
+native; đây là project Empty CMake của ST, chưa đại diện mọi project CubeMX/HAL/RTOS.
+
 Ngày 26/11 đã tìm ra BAT54C lắp nhầm vị trí BAT54S làm kẹp tín hiệu lên cao. Sau tháo
 diode và nối lại STM32, đã nạp firmware probe chính qua COM9; OLED trở lại GPIO8/9,
 Wi-Fi và microSD hoạt động. Endpoint STA trong lần thử: `192.168.137.140:2022`;
 dùng `status` để lấy IP hiện tại vì DHCP có thể đổi. Sau các bài thử chỉ đọc, người dùng
-đã yêu cầu nạp [ví dụ PC13 chu kỳ 500 ms](../01_source/examples/stm32f103_pc13_blink/):
+đã yêu cầu nạp [ví dụ PC13 chu kỳ 500 ms](../05_stm32/stm32f103_pc13_blink/):
 load/compare-sections, readback byte-exact, reset phần mềm và dừng tại `main` với ELF
 đều đạt. Biến runtime đọc được bằng tên; người dùng xác nhận LED nháy đều.
 

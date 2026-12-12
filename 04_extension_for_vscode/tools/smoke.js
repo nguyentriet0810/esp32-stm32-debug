@@ -2,9 +2,9 @@
 'use strict';
 /** @file smoke.js @brief Read-only live test using the same PC service as the extension. */
 const path = require('node:path');
-const { resolveGdb, validateSettings } = require('../src/config');
-const { acquireProbeLock } = require('../src/probe-lock');
-const { ProbeService } = require('../src/probe-service');
+const { resolveGdb, validateSettings } = require('../src/core/config');
+const { acquireProbeLock } = require('../src/probe/probe-lock');
+const { ProbeService } = require('../src/probe/probe-service');
 async function main() {
     const host = process.argv[2];
     if (!host) { throw new Error('Usage: npm run smoke -- <probe-ip> [ARM-GDB-path]'); }

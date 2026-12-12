@@ -27,7 +27,9 @@ bool probe_wifi_form_parse(const char *body, size_t length, probe_wifi_credentia
  * @param[in] input Non-NULL terminated input.
  * @param[out] output Caller-owned destination, never overlaps input.
  * @param[in] capacity Destination bytes including NUL.
- * @return True if the complete escaped string fits; false otherwise.
+ * @return True if the complete escaped string fits. Discard partial output on failure.
+ * @pre Supply separate input and output buffers.
+ * @note Byte-oriented escaping preserves UTF-8 sequences without validating them.
  */
 bool probe_wifi_json_escape(const char *input, char *output, size_t capacity);
 #endif

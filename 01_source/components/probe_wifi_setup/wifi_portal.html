@@ -41,6 +41,7 @@ button.secondary{background:#293c34;color:#d4f4e2;border:1px solid #526b5b;margi
 </main><script>
 'use strict';
 const byId=id=>document.getElementById(id);
+// pending tracks the HTTP request. busy tracks work still running on the probe.
 let token='', busy=false, pending=false, polling=false, connected=false, submitted=false, scanRevision=-1;
 const pingLabels=['Not tested yet.','Pinging router…','','No ICMP reply. The router may block ping; Wi-Fi can still be connected.','Not connected to a router.','Could not start the test.'];
 function buttons(){
@@ -57,6 +58,7 @@ async function request(path,options={}){
 async function refreshScan(status){
   byId('scan').textContent=status.scan===1?'Scanning…':'Scan Wi-Fi';
   if(status.scan===1){byId('scan-status').textContent='Scanning nearby 2.4 GHz networks…';return;}
+  // Fetch the full SSID list only when the worker publishes a new revision.
   if(status.scan_revision===scanRevision)return;
   try{
     const response=await request('/api/scan',{cache:'no-store'});
@@ -79,6 +81,7 @@ async function refreshScan(status){
   }catch(error){byId('scan-status').textContent='Could not load networks. Please try scanning again.';}
 }
 async function refresh(){
+  // Avoid overlapping polls while the AP reconnects after a station change.
   if(polling)return;polling=true;
   try{
     const response=await request('/api/status',{cache:'no-store'});
@@ -116,6 +119,7 @@ async function post(path,body){
 byId('wifi').addEventListener('submit',async event=>{
   event.preventDefault();if(busy||pending)return;
   const ssid=byId('ssid').value,password=byId('password').value;
+  // The firmware limits UTF-8 bytes. A visible character can use several bytes.
   if(new TextEncoder().encode(ssid).length>32||new TextEncoder().encode(password).length>63){byId('message').textContent='SSID: up to 32 bytes. Password: up to 63 bytes.';return;}
   pending=true;buttons();submitted=true;
   try{await post('/api/wifi',new URLSearchParams({ssid,password}));byId('password').value='';byId('message').textContent='Configuration sent. Connecting…';}

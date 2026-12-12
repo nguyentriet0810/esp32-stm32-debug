@@ -8,7 +8,8 @@
  * @brief Bounded serial command console API.
  *
  * Consumes ESP-IDF stdin/stdout, so the selected UART or USB console is shared with diagnostics.
- * Commands run in the console task; input is not echoed.
+ * Commands run in the console task. Status and diagnostics use snapshots, while the
+ * target command submits a read to the SWD owner. Input is never echoed.
  */
 #ifndef PROBE_CONSOLE_H
 #define PROBE_CONSOLE_H

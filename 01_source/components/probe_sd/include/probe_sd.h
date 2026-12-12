@@ -8,7 +8,8 @@
  * @brief Serialized microSD SPI and FAT access API.
  *
  * The component owns SPI2 and mounts existing FAT media at /sdcard. Mutex-protected operations
- * bound file sizes and directory work; no API formats or deletes files.
+ * limit each transfer and directory scan. A card can be present without a mounted
+ * filesystem. Use probe_sd_mount after insertion before issuing file operations.
  */
 #ifndef PROBE_SD_H
 #define PROBE_SD_H

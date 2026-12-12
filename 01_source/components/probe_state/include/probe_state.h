@@ -38,7 +38,8 @@ void probe_state_get(probe_state_t *state);
  * @brief Publish network identity from task context; strings are copied, never retained.
  * @param[in] connected True after station DHCP completes.
  * @param[in] ssid Network name; NULL becomes empty, long input is truncated to 32 bytes.
- * @param[in] ip IPv4 text; NULL becomes empty, at most 15 bytes are copied.
+ * @param[in] ip IPv4 text, copied up to 15 bytes. NULL clears the field.
+ * @note On disconnect this can hold the setup AP address. Check connected before using it.
  */
 void probe_state_network(bool connected, const char *ssid, const char *ip);
 /**
@@ -51,7 +52,8 @@ void probe_state_ap(const char *ssid);
  * @brief Publish debug session/target identity from task context.
  * @param[in] connected True while a client owns the debug session.
  * @param[in] running Backend target-running state.
- * @param[in] target Driver name, copied up to 31 bytes; NULL becomes empty.
+ * @param[in] target Driver name, copied up to 31 bytes. NULL becomes empty.
+ * @note A GDB connection can exist before a target is attached or after detach.
  */
 void probe_state_debug(bool connected, bool running, const char *target);
 /**

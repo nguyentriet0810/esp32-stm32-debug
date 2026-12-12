@@ -67,6 +67,7 @@ typedef struct
  * @brief Start the AP-bound HTTP portal and bounded provisioning worker once.
  * @return ESP_OK on success, otherwise an SDK allocation/bind/registration error.
  * @pre Network and debug services are initialized. Task context only.
+ * @note The HTTP server and setup worker remain active for this boot on success.
  */
 esp_err_t probe_wifi_setup_start(void);
 /**

@@ -6,9 +6,9 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const cp = require('node:child_process');
-const { runGdb } = require('../src/gdb');
-const { ProbeService } = require('../src/probe-service');
-const { elfFixture, target } = require('./helpers');
+const { runGdb } = require('../src/probe/gdb');
+const { ProbeService } = require('../src/probe/probe-service');
+const { elfFixture, target, inspection } = require('./helpers');
 
 async function temporary(t) {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), 'magic-probe-test-'));
@@ -67,13 +67,19 @@ test('flash uses immutable ELF, a full backup and verifies programmed bytes', as
     const runner = async options => {
         calls++;
         if (calls === 1) {
-            return { output: 'MAGIC_CPUID=0x411fc231\nMAGIC_DEVICE_ID=0x6410\nMAGIC_FLASH_KIB=64\nMAGIC_INSPECT_OK' };
+            return { output: inspection };
         }
+        if (calls === 2) {
+            assert(!options.script.includes('\nload\n'));
+            await fs.writeFile(path.join(options.directory, 'backup.bin'), Buffer.alloc(target.flashKiB * 1024, 0xff));
+            return { output: 'MAGIC_BACKUP_OK' };
+        }
+        const { readBackup } = require('../src/core/backup');
+        const saved = await readBackup(path.join(options.directory, 'backup.json'));
+        assert.equal(saved.manifest.target.uid, target.uid, 'checked recovery metadata must exist before programming');
         assert.equal(await fs.readFile(path.join(options.directory, 'image.elf')).then(b => b.equals(bytes)), true);
-        const backup = path.join(options.directory, /^dump binary memory ([a-zA-Z0-9_.-]+) 0x08000000/m.exec(options.script)[1]);
-        await fs.writeFile(backup, Buffer.alloc(target.flashKiB * 1024, 0xff));
         await fs.writeFile(path.join(options.directory, 'readback.bin'), bytes.subarray(256));
-        return { output: 'MAGIC_BACKUP_OK\nMAGIC_FLASH_DONE' };
+        return { output: 'MAGIC_FLASH_DONE' };
     };
     const service = new ProbeService({ storage, runner });
     const plan = await service.prepareFlash({ gdbPath: process.execPath }, file);
@@ -82,5 +88,5 @@ test('flash uses immutable ELF, a full backup and verifies programmed bytes', as
     assert.equal(result.loadBytes, 64);
     await fs.writeFile(file, elfFixture(80));
     await assert.rejects(service.flash(plan), /changed after review/);
-    assert.equal(calls, 2, 'changed ELF must not invoke programming');
+    assert.equal(calls, 3, 'changed ELF must not invoke programming');
 });

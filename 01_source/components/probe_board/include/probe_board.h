@@ -16,7 +16,7 @@
 #include "esp_err.h"
 
 /**
- * @brief Validate the chip, flash geometry and initialized PSRAM.
+ * @brief Check the S3, Flash, initialized PSRAM and exclusive use of board pins.
  *
  * @pre ESP-IDF startup has initialized flash and PSRAM.
  * @note Call once from the application startup task before starting probe services.

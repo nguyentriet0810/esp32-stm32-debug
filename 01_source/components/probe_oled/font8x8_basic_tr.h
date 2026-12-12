@@ -14,7 +14,8 @@
  *
  * Each glyph contains eight columns; bit 0 is the top pixel. Indices are 7-bit ASCII,
  * with the two control-code arrows above. Immutable data is shared by menu and startup
- * rendering; it requires no initialization or heap allocation.
+ * rendering. One column maps to a single SH1106 page byte, so the menu renderer
+ * needs no runtime bitmap transpose or heap allocation.
  */
 #ifndef PROBE_FONT8X8_BASIC_TR_H
 #define PROBE_FONT8X8_BASIC_TR_H

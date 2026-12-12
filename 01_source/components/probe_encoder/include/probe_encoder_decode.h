@@ -24,7 +24,8 @@ typedef struct
  * @param[in,out] decoder Caller-owned state, initially previous=3, accumulator=0.
  * @param[in] sample Current AB code, 0..3.
  * @return -1/0/+1 menu detents; NULL/invalid input returns zero. No allocation or I/O.
- * @note Caller must serialize access to each decoder instance.
+ * @pre Serialize access to each decoder instance.
+ * @note The sampler packs A into bit 1 and B into bit 0. Swapping them reverses direction.
  */
 int8_t probe_encoder_decode(probe_encoder_decoder_t *decoder, uint8_t sample);
 #endif

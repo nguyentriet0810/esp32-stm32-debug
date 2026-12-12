@@ -34,6 +34,7 @@ int8_t probe_encoder_decode(probe_encoder_decoder_t *decoder, uint8_t sample)
         }
         else
         {
+            /* For example, 3 -> 1 -> 0 -> 2 -> 3 adds four positive edges. */
             const size_t index = ((size_t)previous * 4U) + sample;
             decoder->accumulator = (int8_t)(decoder->accumulator + transitions[index]);
         }

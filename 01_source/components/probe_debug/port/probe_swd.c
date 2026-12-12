@@ -62,6 +62,7 @@ static inline __attribute__((always_inline)) uint32_t swd_wait(uint32_t edge, ui
     {
         now = esp_cpu_get_cycle_count();
     } while ((int32_t)(now - edge) < 0);
+    /* After a long interrupt, resume timing here to avoid a shortened next pulse. */
     if ((now - edge) > (half >> 1U))
     {
         edge = now;
@@ -156,6 +157,7 @@ static IRAM_ATTR void swd_turnaround(bool drive, uint32_t half)
 {
     if (drive != data_driven)
     {
+        /* Release before the turnaround clock and reacquire only after its falling edge. */
         data_driven = drive;
         if (!drive)
         {
@@ -336,6 +338,7 @@ esp_err_t probe_port_init(void)
     }
     if (result == ESP_OK)
     {
+        /* Bundle bit positions are allocated per direction and differ from GPIO numbers. */
         clock_mask = UINT32_C(1) << output_offset;
         data_mask = UINT32_C(1) << (output_offset + 1U);
         input_mask = UINT32_C(1) << (input_offset + 1U);
@@ -345,6 +348,7 @@ esp_err_t probe_port_init(void)
         probe_swd_drive(false);
         cpu_hz = esp_rom_get_cpu_ticks_per_us() * 1000000U;
         const uint32_t start = esp_cpu_get_cycle_count();
+        /* With both pads released, measure software loop cost without clocking the target. */
         swd_output(UINT32_C(0x55555555), 256U, 0U);
         const uint32_t elapsed = esp_cpu_get_cycle_count() - start;
         fastest_hz = (elapsed == 0U) ? 1000U : (uint32_t)(((uint64_t)256U * cpu_hz) / elapsed);

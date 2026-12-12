@@ -7,10 +7,10 @@ const crypto = require('node:crypto');
 const { once } = require('node:events');
 const cp = require('node:child_process');
 const path = require('node:path');
-const { packet, initializeProbe } = require('../src/rsp');
-const { validateSettings } = require('../src/config');
-const { ProbeGateway } = require('../src/gateway');
-const { acquireProbeLock } = require('../src/probe-lock');
+const { packet, initializeProbe } = require('../src/probe/rsp');
+const { validateSettings } = require('../src/core/config');
+const { ProbeGateway } = require('../src/probe/gateway');
+const { acquireProbeLock } = require('../src/probe/probe-lock');
 
 async function until(predicate) {
     const deadline = Date.now() + 3000;
@@ -119,7 +119,7 @@ test('endpoint ownership is exclusive and released after a failed/cancelled star
 
 test('a second extension-host process cannot acquire the probe, and a crash releases the OS lease', async t => {
     const namespace = `test-${crypto.randomUUID()}`;
-    const modulePath = path.resolve(__dirname, '../src/probe-lock.js');
+    const modulePath = path.resolve(__dirname, '../src/probe/probe-lock.js');
     const child = cp.spawn(process.execPath, ['-e',
         'require(process.argv[1]).acquireProbeLock({host:"probe",port:2022},process.argv[2]).then(()=>{console.log("locked");process.stdin.resume();}).catch(e=>{console.error(e);process.exit(1);});',
         modulePath, namespace], { windowsHide: true, shell: false, stdio: ['pipe', 'pipe', 'pipe'] });

@@ -16,12 +16,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "esp_app_desc.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
 #include "probe_debug.h"
+#include "probe_diagnostics.h"
+#include "probe_live_watch.h"
 #include "probe_network.h"
 #include "probe_state.h"
 #include "probe_sd.h"
@@ -145,23 +149,123 @@ static void console_status(void)
         sd_status = sd.mounted ? "MOUNTED" : (sd.present ? "UNMOUNTED" : "ABSENT");
     }
     (void)printf("STATUS wifi=%s ssid=%s ip=%s gdb=%s target=%s swd=%" PRIu32
-                 " oled=%s errors=%" PRIu32 " heap=%zu sd=%s\n",
+                 " oled=%s errors=%" PRIu32 " heap=%zu sd=%s fw=%s\n",
                  state.station_connected ? "STA" : "AP", state.ssid, state.ip,
                  state.gdb_connected ? "BUSY" : "IDLE",
                  (state.target[0] != '\0') ? state.target : "NONE", state.swd_hz,
                  state.oled_present ? "ONLINE" : "OFFLINE", state.target_errors,
-                 heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT), sd_status);
+                 heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT), sd_status,
+                 esp_app_get_description()->version);
+}
+/** @brief Compute a mean from the copied timing record; a cold service reports zero. */
+static uint64_t console_mean(const probe_diagnostics_timing_t *timing)
+{
+    return (timing->count == 0U) ? 0U : timing->total_us / timing->count;
+}
+/** @brief Print one copied snapshot; no service lock is held during console or heap I/O. */
+static void console_diagnostics(void)
+{
+    probe_diagnostics_t snapshot = {0};
+    probe_diagnostics_get(&snapshot);
+    const uint32_t heap_caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+    (void)printf("DIAG uptime_ms=%" PRIu64 " heap_free=%zu heap_min=%zu heap_largest=%zu fw=%s\n",
+                 (uint64_t)esp_timer_get_time() / UINT64_C(1000),
+                 heap_caps_get_free_size(heap_caps), heap_caps_get_minimum_free_size(heap_caps),
+                 heap_caps_get_largest_free_block(heap_caps), esp_app_get_description()->version);
+    (void)printf("DIAG_GDB active=%s opened=%" PRIu64 " closed=%" PRIu64 " rejected=%" PRIu64
+                 " handoff_errors=%" PRIu64 " io_errors=%" PRIu64 " protocol_timeouts=%" PRIu64
+                 " recoveries=%" PRIu64 " scan_releases=%" PRIu64 " packets=%" PRIu64
+                 " rx_bytes=%" PRIu64 " tx_bytes=%" PRIu64 "\n",
+                 snapshot.gdb.active ? "YES" : "NO", snapshot.gdb.opened, snapshot.gdb.closed,
+                 snapshot.gdb.rejected, snapshot.gdb.handoff_errors, snapshot.gdb.io_errors,
+                 snapshot.gdb.protocol_timeouts, snapshot.gdb_recoveries,
+                 snapshot.gdb_scan_releases, snapshot.gdb_packets, snapshot.gdb_rx_bytes,
+                 snapshot.gdb_tx_bytes);
+    (void)printf("DIAG_LIVE ready=%s active=%s opened=%" PRIu64 " closed=%" PRIu64
+                 " rejected=%" PRIu64 " handoff_errors=%" PRIu64 " io_errors=%" PRIu64
+                 " idle_timeouts=%" PRIu64 " protocol_timeouts=%" PRIu64 " frames=%" PRIu64
+                 " pings=%" PRIu64 " invalid=%" PRIu64 " oversized=%" PRIu64 "\n",
+                 probe_live_watch_ready() ? "YES" : "NO", snapshot.live.active ? "YES" : "NO",
+                 snapshot.live.opened, snapshot.live.closed, snapshot.live.rejected,
+                 snapshot.live.handoff_errors, snapshot.live.io_errors, snapshot.live.idle_timeouts,
+                 snapshot.live.protocol_timeouts, snapshot.live_frames, snapshot.live_pings,
+                 snapshot.live_invalid, snapshot.live_oversized);
+    (void)printf("DIAG_READ reads=%" PRIu64 " ok=%" PRIu64 " busy=%" PRIu64 " sleep=%" PRIu64
+                 " no_target=%" PRIu64 " fault=%" PRIu64 " bad_request=%" PRIu64
+                 " valid_items=%" PRIu64 " null_items=%" PRIu64 " bytes=%" PRIu64 "\n",
+                 snapshot.read.count, snapshot.read_ok, snapshot.read_busy, snapshot.read_sleep,
+                 snapshot.read_no_target, snapshot.read_fault, snapshot.read_bad_request,
+                 snapshot.valid_items, snapshot.null_items, snapshot.sample_bytes);
+    (void)printf("DIAG_TIME read_last_us=%" PRIu64 " read_mean_us=%" PRIu64 " read_max_us=%" PRIu64
+                 " owner_calls=%" PRIu64 " owner_last_us=%" PRIu64 " owner_mean_us=%" PRIu64
+                 " owner_max_us=%" PRIu64 " wait_last_us=%" PRIu64 " wait_mean_us=%" PRIu64
+                 " wait_max_us=%" PRIu64 "\n",
+                 snapshot.read.last_us, console_mean(&snapshot.read), snapshot.read.max_us,
+                 snapshot.owner.count, snapshot.owner.last_us, console_mean(&snapshot.owner),
+                 snapshot.owner.max_us, snapshot.wait.last_us, console_mean(&snapshot.wait),
+                 snapshot.wait.max_us);
+    (void)printf("DIAG_END\n");
 }
 /**
- * @brief Dispatch one complete local command and flush its console response.
- * @param[in,out] line Mutable NUL-terminated command; token separators may be overwritten.
- * @note Wi-Fi provisioning reserves idle debug state and releases it on completion.
+ * @brief Read factory identity through the owner, without direct console SWD access.
  */
+static void console_target(void)
+{
+    probe_target_info_t info = {0};
+    const probe_memory_result_t result = probe_debug_target_info(&info);
+    const char *status = "BAD_REQUEST";
+    switch (result)
+    {
+    case PROBE_MEMORY_OK:
+        status = "OK";
+        break;
+    case PROBE_MEMORY_BUSY:
+        status = "SWD_BUSY";
+        break;
+    case PROBE_MEMORY_SLEEP:
+        status = "SLEEP";
+        break;
+    case PROBE_MEMORY_NO_TARGET:
+        status = "NO_TARGET";
+        break;
+    case PROBE_MEMORY_FAULT:
+        status = "MEM_FAULT";
+        break;
+    default:
+        break;
+    }
+    (void)printf("TARGET_INFO result=%s family=%s group=%s cpuid=0x%08" PRIx32
+                 " idcode=0x%08" PRIx32 " dev=0x%03" PRIx32 " rev=0x%04" PRIx32
+                 " flash_kib=%u signature=%s uid=",
+                 status, probe_target_family_name(info.family), probe_target_group_name(info.group),
+                 info.cpuid, info.idcode, info.idcode & UINT32_C(0xfff), info.idcode >> 16U,
+                 (unsigned int)info.flash_kib, info.signature_valid ? "VALID" : "UNREAD");
+    char uid[25] = {0};
+    if (info.signature_valid && probe_target_uid_format(info.uid, uid))
+    {
+        (void)printf("%s uid_format=stm32-u32-words-hex", uid);
+    }
+    else
+    {
+        (void)printf("UNREAD");
+    }
+    (void)putchar('\n');
+}
+
+/** @brief Dispatch one complete command; input storage belongs to the console task. */
 static void console_command(char *line)
 {
     if (strcmp(line, "status") == 0)
     {
         console_status();
+    }
+    else if (strcmp(line, "diag") == 0)
+    {
+        console_diagnostics();
+    }
+    else if (strcmp(line, "target") == 0)
+    {
+        console_target();
     }
     else if (strcmp(line, "ping") == 0)
     {
@@ -230,6 +334,7 @@ static void console_command(char *line)
         esp_err_t result = ESP_ERR_INVALID_ARG;
         if (separator != NULL)
         {
+            /* A station change can drop the TCP path of an active debugging session. */
             if (probe_debug_configuration_lock())
             {
                 *separator = '\0';
@@ -258,7 +363,8 @@ static void console_command(char *line)
     else
     {
         (void)printf(
-            "COMMANDS: status | net | ping | scan | web on|off | pins | ap | clock <Hz> | wifi "
+            "COMMANDS: status | diag | target | net | ping | scan | web on|off | pins | ap | clock "
+            "<Hz> | wifi "
             "<ssid>|<password> | "
             "sd [status|mount|unmount|ls] | sd read <8.3-name> | "
             "sd write <8.3-name>|<text>\n");
@@ -283,6 +389,7 @@ static void console_task(void *context)
         const int character = fgetc(stdin);
         if (character == EOF)
         {
+            /* A temporarily empty serial input must not terminate the console task. */
             clearerr(stdin);
             vTaskDelay(pdMS_TO_TICKS(10U));
         }

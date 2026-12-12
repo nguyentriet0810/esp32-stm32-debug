@@ -117,6 +117,7 @@ static esp_err_t sd_cleanup_locked(void)
             result = ESP_FAIL;
         }
     }
+    /* A mounted FAT volume still depends on its disk, SPI device and bus. */
     if (!sd_fat_registered)
     {
         if (sd_vfs_registered)
@@ -772,6 +773,8 @@ esp_err_t probe_sd_write(const char *name, const void *data, size_t length)
                 result = sd_require_mounted_locked();
                 if (result == ESP_OK)
                 {
+                    /* Create exclusively in one filesystem operation. A retry after a short
+                     * write must preserve the partial file for inspection. */
                     const int file = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
                     if (file < 0)
                     {

@@ -1,11 +1,12 @@
 # Logic hoạt động của ESP32 STM32 Debug
 
-Ngày cập nhật: 26/11/2026. Phạm vi: firmware `0.1.0-dev1`, ESP32-S3 N16R8,
-ESP-IDF v6.1 và Black Magic Debug v2.1.0.
+Ngày cập nhật: 27/11/2026. Phạm vi: firmware `0.1.0-dev1`, MAGIC extension `0.3.0`,
+ESP32-S3 N16R8, ESP-IDF v6.1 và Black Magic Debug v2.1.0. Hai phần mềm có vòng phiên bản riêng.
 
 Tài liệu mô tả logic đã có trong source và cách sử dụng dự kiến trên STM32.
-Các thao tác debug/nạp flash trên target thật vẫn chờ nghiệm thu; kết quả đã thử nằm trong
-[báo cáo tích hợp](09_integration_validation.md).
+Debug/nạp flash đã đạt trên F103C8T6 với firmware PC13 mẫu, gồm native Cortex-Debug/ST
+và bản VSIX đã cài. Project STM32 thực tế, model khác và phục hồi gián đoạn vẫn chờ
+nghiệm thu; [báo cáo tích hợp](09_integration_validation.md) phân biệt rõ phạm vi.
 
 ## 1. Mục tiêu và nguyên lý
 
@@ -28,7 +29,7 @@ section, symbol và thông tin debug để liên hệ tên biến/dòng code v�
 
 ```mermaid
 flowchart LR
-    PC["PC: IDE / ARM GDB + firmware ELF"]
+    PC["PC: debugger project / ARM GDB / MAGIC gateway + ELF"]
     PROBE["ESP32: probe_debug / GDB TCP 2022"]
     BMD["ESP32: Black Magic Debug"]
     SWD["ESP32: SWD platform port"]
@@ -50,6 +51,12 @@ flowchart LR
 Wi-Fi vận chuyển lệnh và kết quả. Xung SWCLK, dữ liệu SWDIO và đổi chiều tín hiệu được
 ESP32 thực hiện tại board; mỗi cạnh SWD không phải đi một vòng qua Wi-Fi.
 Độ trễ mạng ảnh hưởng thời gian hoàn thành yêu cầu, còn tốc độ/timing SWD do port trên ESP32 xử lý.
+
+Khi dùng MAGIC, project giữ Cortex-Debug hoặc bộ debug ST. Profile Wi-Fi kế thừa
+build/ELF/toolchain; gateway cục bộ khởi tạo BMD rồi chuyển nguyên luồng RSP cho GDB.
+F5 launch nạp một ELF F103 được kiểm tra và backup/readback trước khi bàn giao;
+native adapter không nạp ảnh lần thứ hai. Attach không tự ghi flash. Chi tiết phần
+PC nằm trong [extension README](../04_extension_for_vscode/README.md).
 
 ### Ranh giới giao thức
 
@@ -191,7 +198,7 @@ có mật khẩu; Open xuất hiện trong danh sách nhưng không được ch�
 
 ## 7. Logic phiên debug
 
-Luồng hoạt động dự kiến trên target thật:
+Luồng hoạt động đã kiểm chứng trên F103C8 với firmware mẫu:
 
 1. GDB kết nối TCP tới probe và thương lượng tính năng RSP.
 2. `monitor swd_scan` yêu cầu BMD quét SWD, nhận diện debug port/access port và target.
@@ -278,7 +285,20 @@ Các hàm liên quan trong source upstream:
 Phản hồi thành công của một packet write chưa có nghĩa toàn bộ firmware đã ghi và verify xong.
 Quy trình phải hoàn tất các bước ghi còn lại và kiểm tra sau nạp.
 
-### 8.3. Quy trình GDB dự kiến
+### 8.3. Backup và phục hồi bằng extension
+
+v0.3.0 chia thao tác nạp thành GDB job dump toàn bank → kiểm tra dung lượng, lưu
+UID/checksum và manifest trên PC → GDB job lập trình snapshot ELF. Khóa endpoint
+được giữ xuyên suốt; UID, CPUID/device ID và dung lượng được kiểm tra lại trong
+job nạp. Mỗi job có command/output log riêng trong thư mục backup.
+
+Restore đọc `backup.json` cùng `backup.bin`, kiểm tra SHA-256 và đúng UID target,
+chỉ chấp nhận vector standalone F103 hợp lệ. Sau xác nhận, tạo backup mới của
+trạng thái hiện tại rồi bọc toàn bank thành một ELF section để GDB `load` qua
+vFlash. Sau compare-sections và dump readback, GDB reset/chạy/detach; PC kiểm tra
+readback trước khi báo thành công. Ứng dụng có thể chạy khi GDB detach.
+
+### 8.4. Quy trình GDB thủ công
 
 Ví dụ trong `arm-none-eabi-gdb`, sau khi nối đúng phần cứng và xác nhận driver hỗ trợ chip:
 
@@ -295,7 +315,8 @@ kill
 Chỉ attach nếu scan đã liệt kê target số 1. `load` gửi các phần cần nạp của firmware;
 `compare-sections` dùng để đối chiếu sau nạp. Trong BMD, `kill` được dùng để reset target
 và kết thúc điều khiển target; hành vi chạy sau reset còn phụ thuộc cấu hình boot của board.
-Chu trình này cần được nghiệm thu trên STM32 thật trước khi công bố dùng ổn định.
+Chu trình này đã đạt trên F103C8 với firmware PC13 mẫu; mỗi model/project khác và
+tình huống mất kết nối vẫn cần kiểm chứng riêng trước khi công bố dùng ổn định.
 
 ### 8.4. Bộ nhớ ESP32 và điều kiện kết nối
 
@@ -448,16 +469,22 @@ Build có driver của một họ STM32 không đồng nghĩa mọi model trong 
 | N16R8, Wi-Fi, lưu profile qua reset, GDB/TCP | Đã kiểm tra trên ESP32 thật |
 | RSP chia nhỏ packet, checksum sai, một client, no-ack, 20 lần reconnect | Đã kiểm tra |
 | Clock khi rảnh/bận, thiếu OLED, pure decoder encoder | Đã có kết quả kiểm tra tương ứng |
-| STM32F103/F411/H503/C562: scan, attach, debug, erase/program/verify | Chưa nghiệm thu trên target thật |
-| OLED/encoder vật lý, dạng sóng và tốc độ SWD thực tế | Chưa kiểm chứng |
-| MCUViewer acquisition, SWO capture, JTAG, USB/CMSIS-DAP, standalone flasher | Chưa triển khai |
+| F103C8T6, signature 64 KiB | Scan/attach, đọc RAM/flash/register, debug và nạp/verify/reset firmware PC13 đã đạt |
+| MAGIC extension v0.2.0 | Native Cortex-Debug/ST, F5, backup/readback, source/Watch/step/reset, multi-root và VSIX đã cài đạt trong bộ thử mẫu |
+| MAGIC extension v0.3.0 | 30 unit tests, backup UID/SHA-256 và restore toàn bank C8 đạt; F5 Debug/Release project CMake ST tạo bằng Cortex-only/ST-only đạt với build/ELF/GDB native |
+| F103 128 KiB / F411 / H503 / C562 | Chưa nghiệm thu trên chip thật; có driver/validator không thay cho bài thử |
+| OLED/encoder vật lý | OLED ONLINE, startup/menu và lưu OLED % NVS đã có; còn nghiệm thu đầy đủ kính/encoder và tải đồng thời |
+| microSD | Đã MOUNTED trên PCB COM9; còn ma trận I/O, tháo thẻ và chạy đồng thời GDB |
+| Dạng sóng/timing SWD, project STM32 thực tế, phiên dài và lỗi mất Wi-Fi/target | Chưa nghiệm thu đầy đủ |
+| MCUViewer acquisition, SWO capture, JTAG, USB/CMSIS-DAP, nạp STM32 độc lập từ SD | Chưa triển khai |
 
 Mở rộng dự kiến: đọc RAM định kỳ → buffer → truyền mẫu để vẽ đồ thị; SWO là đường thu
 trace riêng khi có triển khai. Điều chỉnh tham số STM32 bằng encoder sẽ cần mô tả rõ
 biến/địa chỉ, kiểu, giới hạn và quyền sở hữu trước khi thêm chức năng ghi.
 
-Bước nghiệm thu tiếp theo là nối STM32F103 ở mức tín hiệu 3,3 V, kiểm tra SWD ở clock nền,
-thử debug và hoàn thành một lượt nạp → verify → reset/chạy firmware mới.
+Bước nghiệm thu tiếp theo là mở rộng project CubeMX/HAL/RTOS, phục hồi sau gián
+đoạn thật và đo độ ổn định trên F103, rồi mở rộng F411. Điều kiện hoàn thành và
+thứ tự ưu tiên nằm trong [roadmap](04_development_plan.md#6-công-việc-kế-tiếp).
 
 ## 12. Tài liệu và điểm đọc source
 

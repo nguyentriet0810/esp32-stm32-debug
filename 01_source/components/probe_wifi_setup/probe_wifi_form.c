@@ -75,6 +75,7 @@ bool probe_wifi_form_parse(const char *body, size_t length, probe_wifi_credentia
     size_t offset = 0U;
     while (valid && (offset < length))
     {
+        /* Split the raw fields first so an encoded ampersand remains part of the value. */
         size_t end = offset;
         while ((end < length) && (body[end] != '&'))
         {

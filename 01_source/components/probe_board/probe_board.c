@@ -52,6 +52,7 @@ static esp_err_t probe_board_check_pins(void)
     for (size_t index = 0U; index < pin_count; ++index)
     {
         const int pin = pins[index];
+        /* Disabled optional signals use a negative sentinel and occupy no bit in used. */
         if (pin >= 0)
         {
             /* Leave straps, SPI memory, USB and UART0 untouched. SD owns GPIO38-42. */

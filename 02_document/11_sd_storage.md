@@ -1,7 +1,9 @@
 # microSD SPI/FAT
 
-Cập nhật 15/11/2026. Component `probe_sd` cung cấp truy cập thẻ qua SPI2 trên PCB
-revision C / REV 1.0. Chưa nghiệm thu trên PCB lắp ráp và thẻ thật.
+Đồng bộ trạng thái 27/11/2026. Component `probe_sd` cung cấp truy cập thẻ qua SPI2
+trên PCB revision C / REV 1.0. Firmware chính đã báo **SD MOUNTED** trên PCB COM9
+ngày 26/11; còn nghiệm thu đầy đủ I/O, thẻ lỗi/tháo thẻ và hoạt động đồng thời với GDB.
+Host tests mô phỏng không thay cho các bài thử phần cứng này; xem [báo cáo tích hợp](09_integration_validation.md).
 
 ## Phần cứng và cấu hình
 
@@ -14,8 +16,9 @@ revision C / REV 1.0. Chưa nghiệm thu trên PCB lắp ráp và thẻ thật.
 | DETECT_N | 42 |
 
 Detect đóng xuống GND khi có thẻ. Driver bật pull-up nội cho detect; PCB có pull-up
-ngoài R41. Socket J5 và R33/R34/R36–R41/C15/C16 đang mang cờ DNP trong thiết kế;
-cần lắp đủ cụm tương ứng. Pin lấy từ netlist, không từ chú thích SD cũ GPIO14–18.
+ngoài R41. Socket J5 và R33/R34/R36–R41/C15/C16 mang cờ DNP trong file thiết kế;
+cần đối chiếu bản lắp thực tế, dù bộ thử ngày 26/11 đã mount được thẻ.
+Pin lấy từ netlist, không từ chú thích SD cũ GPIO14–18.
 
 `CONFIG_PROBE_SD_ENABLE=y` bật mặc định. Clock SPI tối đa mặc định **4 MHz**, chỉnh
 `CONFIG_PROBE_SD_MAX_FREQ_KHZ` trong menu `STM32 probe hardware` (400–20000 kHz).
@@ -71,7 +74,7 @@ Không dùng VFS `/sdcard` trực tiếp từ component khác; gọi API `probe_
 Lỗi/mất thẻ được phát hiện khi gọi API; không có task tự mount khi cắm thẻ. Sau tháo/cắm
 lại, dùng `sd mount`; luôn `sd unmount` trước khi tháo. Đây chưa phải hỗ trợ hot-swap tự động.
 
-Các bước cần chạy trên PCB thật:
+Ma trận cần nghiệm thu trên PCB thật (mốc MOUNTED chưa đóng các bước I/O/lỗi):
 
 1. Khởi động không thẻ: Wi-Fi/GDB/console vẫn chạy, `sd` báo `present=NO`.
 2. Cắm thẻ FAT và `sd mount`: báo `mounted=YES`, dung lượng hợp lý.

@@ -2,7 +2,7 @@
     "name": "magic-debugger-tool",
     "displayName": "MAGIC Debugger Tool",
     "description": "Use a MAGIC Wi-Fi/SWD probe with your project's Cortex-Debug or STM32CubeIDE debugger.",
-    "version": "0.2.0",
+    "version": "0.9.0",
     "publisher": "magic-probe",
     "license": "GPL-3.0-or-later",
     "repository": {
@@ -10,11 +10,33 @@
         "url": "https://github.com/nguyentriet0810/esp32-stm32-debug.git",
         "directory": "04_extension_for_vscode"
     },
-    "engines": { "vscode": "^1.90.0" },
+    "homepage": "https://github.com/nguyentriet0810/esp32-stm32-debug/tree/main/04_extension_for_vscode#readme",
+    "bugs": {
+        "url": "https://github.com/nguyentriet0810/esp32-stm32-debug/issues"
+    },
+    "keywords": [
+        "stm32",
+        "esp32",
+        "black-magic-probe",
+        "swd",
+        "gdb",
+        "cortex-debug",
+        "stm32cubeide",
+        "embedded",
+        "wifi-debugger"
+    ],
+    "galleryBanner": {
+        "color": "#1e293b",
+        "theme": "dark"
+    },
+    "engines": {
+        "vscode": "^1.90.0",
+        "node": ">=22.0.0"
+    },
     "categories": ["Debuggers", "Other"],
     "main": "./src/extension.js",
     "extensionKind": ["workspace"],
-    "activationEvents": ["onView:magicProbe.controls", "onDebugResolve:cortex-debug", "onDebugResolve:stgdbtarget"],
+    "activationEvents": ["onView:magicProbe.controls", "onView:magicProbe.liveWatch", "onDebugResolve:cortex-debug", "onDebugResolve:stgdbtarget"],
     "capabilities": {
         "untrustedWorkspaces": {
             "supported": false,
@@ -25,8 +47,12 @@
     "scripts": {
         "check": "node tools/check.js",
         "test": "node --test test/*.test.js",
+        "verify": "npm run check && npm test",
         "package": "node tools/package.js",
-        "smoke": "node tools/smoke.js"
+        "clean": "node tools/clean.js",
+        "smoke": "node tools/smoke.js",
+        "mock": "node tools/mock-probe.js",
+        "compliance": "node tools/compliance-check.js"
     },
     "devDependencies": { "@vscode/vsce": "4.1.1" },
     "dependencies": { "jsonc-parser": "3.3.1" },
@@ -34,12 +60,31 @@
         "commands": [
             { "command": "magicProbe.useProbe", "title": "Use MAGIC Wi-Fi Probe in Project", "category": "MAGIC Probe" },
             { "command": "magicProbe.startProjectDebug", "title": "Start Project Debug Configuration", "category": "MAGIC Probe" },
+            { "command": "magicProbe.attach", "title": "Attach to Project without Flashing", "category": "MAGIC Probe", "icon": "$(debug-alt)" },
+            { "command": "magicProbe.restart", "title": "Restart Active MAGIC Target", "category": "MAGIC Probe", "icon": "$(debug-restart)", "enablement": "magicProbe.debugActive && !magicProbe.busy" },
             { "command": "magicProbe.configure", "title": "Configure Probe", "category": "MAGIC Probe" },
+            { "command": "magicProbe.discoverProbes", "title": "Discover LAN Probes", "category": "MAGIC Probe", "icon": "$(radio-tower)" },
+            { "command": "magicProbe.selectDiscoveredProbe", "title": "Select Discovered LAN Probe", "category": "MAGIC Probe" },
+            { "command": "magicProbe.setSwdClock", "title": "Set SWD Clock", "category": "MAGIC Probe", "icon": "$(dashboard)" },
+            { "command": "magicProbe.toggleConnectUnderReset", "title": "Toggle Connect Under Reset", "category": "MAGIC Probe", "icon": "$(debug-restart)" },
             { "command": "magicProbe.checkConnection", "title": "Check Connection", "category": "MAGIC Probe", "icon": "$(plug)" },
             { "command": "magicProbe.scanTarget", "title": "Scan SWD Targets", "category": "MAGIC Probe", "icon": "$(search)" },
-            { "command": "magicProbe.inspectTarget", "title": "Inspect STM32F103", "category": "MAGIC Probe" },
+            { "command": "magicProbe.inspectTarget", "title": "Inspect Target", "category": "MAGIC Probe" },
+            { "command": "magicProbe.resetTarget", "title": "Reset Target MCU", "category": "MAGIC Probe", "icon": "$(debug-restart)" },
             { "command": "magicProbe.selectElf", "title": "Select ELF for Standalone Programming", "category": "MAGIC Probe" },
-            { "command": "magicProbe.flashElf", "title": "Standalone F103 Flash and Verify", "category": "MAGIC Probe" },
+            { "command": "magicProbe.flashElf", "title": "Standalone STM32 Flash and Verify", "category": "MAGIC Probe" },
+            { "command": "magicProbe.createBackup", "title": "Create STM32 Flash Backup", "category": "MAGIC Probe" },
+            { "command": "magicProbe.restoreBackup", "title": "Restore STM32 Flash Backup", "category": "MAGIC Probe" },
+            { "command": "magicProbe.manageBackup", "title": "Manage Saved Flash Backup", "category": "MAGIC Probe" },
+            { "command": "magicProbe.pruneBackups", "title": "Clean Up Old Flash Backups", "category": "MAGIC Probe", "icon": "$(trash)" },
+            { "command": "magicProbe.liveWatchStart", "title": "Start Live Watch", "category": "MAGIC Probe", "icon": "$(debug-start)" },
+            { "command": "magicProbe.liveWatchStop", "title": "Stop Live Watch", "category": "MAGIC Probe", "icon": "$(debug-stop)" },
+            { "command": "magicProbe.liveWatchAdd", "title": "Add Live Watch Variable", "category": "MAGIC Probe", "icon": "$(add)" },
+            { "command": "magicProbe.liveWatchItemAction", "title": "Manage Live Watch Item", "category": "MAGIC Probe" },
+            { "command": "magicProbe.liveWatchSetRate", "title": "Set Live Watch Polling Rate", "category": "MAGIC Probe", "icon": "$(dashboard)" },
+            { "command": "magicProbe.liveWatchPlot", "title": "Open Live Watch Plotter", "category": "MAGIC Probe", "icon": "$(graph-line)" },
+            { "command": "magicProbe.openDashboard", "title": "Open Dashboard", "category": "MAGIC Probe", "icon": "$(home)" },
+            { "command": "magicProbe.exportDiagnostics", "title": "Export Diagnostics Report", "category": "MAGIC Probe", "icon": "$(report)" },
             { "command": "magicProbe.disconnect", "title": "Disconnect Debugger", "category": "MAGIC Probe" },
             { "command": "magicProbe.showOutput", "title": "Show Output", "category": "MAGIC Probe", "icon": "$(output)" },
             { "command": "magicProbe.openSettings", "title": "Open Settings", "category": "MAGIC Probe" },
@@ -48,19 +93,36 @@
         "viewsContainers": {
             "activitybar": [{ "id": "magicProbe", "title": "MAGIC Probe", "icon": "media/probe.svg" }]
         },
-        "views": { "magicProbe": [{ "id": "magicProbe.controls", "name": "Probe & Target" }] },
+        "views": {
+            "magicProbe": [
+                { "id": "magicProbe.controls", "name": "Probe & Target" },
+                { "id": "magicProbe.liveWatch", "name": "Live Watch" }
+            ]
+        },
         "menus": {
             "view/title": [
-                { "command": "magicProbe.scanTarget", "when": "view == magicProbe.controls && !magicProbe.busy && !magicProbe.debugActive", "group": "navigation@1" },
-                { "command": "magicProbe.showOutput", "when": "view == magicProbe.controls", "group": "navigation@2" }
+                { "command": "magicProbe.openDashboard", "when": "view == magicProbe.controls", "group": "navigation@0" },
+                { "command": "magicProbe.discoverProbes", "when": "view == magicProbe.controls", "group": "navigation@1" },
+                { "command": "magicProbe.scanTarget", "when": "view == magicProbe.controls && !magicProbe.busy && !magicProbe.debugActive", "group": "navigation@2" },
+                { "command": "magicProbe.showOutput", "when": "view == magicProbe.controls", "group": "navigation@3" },
+                { "command": "magicProbe.liveWatchAdd", "when": "view == magicProbe.liveWatch", "group": "navigation@1" },
+                { "command": "magicProbe.liveWatchStart", "when": "view == magicProbe.liveWatch && !magicProbe.liveWatchActive", "group": "navigation@2" },
+                { "command": "magicProbe.liveWatchStop", "when": "view == magicProbe.liveWatch && magicProbe.liveWatchActive", "group": "navigation@2" },
+                { "command": "magicProbe.liveWatchPlot", "when": "view == magicProbe.liveWatch", "group": "navigation@3" },
+                { "command": "magicProbe.liveWatchSetRate", "when": "view == magicProbe.liveWatch", "group": "navigation@4" }
             ]
         },
         "configuration": {
             "title": "MAGIC Probe",
             "properties": {
                 "magicProbe.configurations": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "scope": "resource", "default": [], "description": "Names of native launch.json configurations that use the MAGIC Wi-Fi probe. Other configurations are not intercepted." },
-                "magicProbe.host": { "type": "string", "scope": "resource", "default": "192.168.4.1", "description": "Probe IPv4 address or DNS hostname. Use the STA address from the probe status command when using a router." },
+                "magicProbe.host": { "type": "string", "scope": "resource", "default": "192.168.4.1", "description": "Probe IPv4 address or DNS hostname. Use the STA address from the probe status command or LAN discovery when using a router." },
                 "magicProbe.port": { "type": "integer", "scope": "resource", "default": 2022, "minimum": 1, "maximum": 65535, "description": "GDB TCP server port." },
+                "magicProbe.probeId": { "type": "string", "scope": "resource", "default": "", "description": "Optional immutable MAGIC probe ID (populated by LAN discovery). Verifies the ID over UDP before each TCP connection and recovers DHCP changes. Clear for manual IP mode." },
+                "magicProbe.discoveryPort": { "type": "integer", "scope": "resource", "default": 2023, "minimum": 1, "maximum": 65535, "description": "UDP port used to discover MAGIC probes on the local LAN." },
+                "magicProbe.liveWatchPort": { "type": "integer", "scope": "resource", "default": 2024, "minimum": 1, "maximum": 65535, "description": "TCP port used by the non-intrusive Live Watch MEM-AP channel (see docs/FIRMWARE_ICD.md)." },
+                "magicProbe.liveWatchRateHz": { "type": "integer", "scope": "resource", "default": 5, "minimum": 1, "maximum": 20, "description": "Live Watch sampling rate in Hz (1 to 20)." },
+                "magicProbe.flashOffset": { "type": "string", "scope": "resource", "default": "0x0", "description": "Bootloader offset in bytes. Must be 1 KiB aligned and start on an erase block boundary reported by the probe. Leave 0x0 for standalone images." },
                 "magicProbe.gdbPath": { "type": "string", "scope": "resource", "default": "", "description": "Fallback ARM GDB for standalone probe diagnostics/programming. F5 uses the project's native debugger toolchain." },
                 "magicProbe.elfPath": { "type": "string", "scope": "resource", "default": "", "description": "ELF for standalone programming only. F5 inherits ELF/symbol files from the project's native debug configuration." },
                 "magicProbe.clockHz": { "type": "integer", "scope": "resource", "default": 400000, "minimum": 1000, "maximum": 8000000, "description": "Requested nominal SWD frequency. 400 kHz is the validated baseline." },

@@ -47,6 +47,7 @@ void probe_state_get(probe_state_t *state)
     if (state != NULL)
     {
         portENTER_CRITICAL(&state_lock);
+        /* Inline strings make this a complete copy that stays valid after the lock is released. */
         *state = current_state;
         portEXIT_CRITICAL(&state_lock);
     }

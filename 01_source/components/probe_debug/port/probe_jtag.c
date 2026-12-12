@@ -31,8 +31,11 @@ static bool tap_next(bool tms, bool tdi)
     (void)tdi;
     return true;
 }
+
 /**
  * @brief Discard a TMS sequence because this target interface has no JTAG transport.
+ * @param[in] states Ignored mode-select bits.
+ * @param[in] cycles Requested bit count. No clocks are generated.
  */
 static void tap_tms(uint32_t states, size_t cycles)
 {
@@ -55,8 +58,12 @@ static void tap_both(uint8_t *out, bool final_tms, const uint8_t *in, size_t cyc
         (void)memset(out, 0xff, (cycles + 7U) / 8U);
     }
 }
+
 /**
  * @brief Discard output-only scan bits without accessing hardware.
+ * @param[in] final_tms Ignored final mode bit.
+ * @param[in] in Ignored data pointer, never dereferenced.
+ * @param[in] cycles Requested bit count. No clocks are generated.
  */
 static void tap_out(bool final_tms, const uint8_t *in, size_t cycles)
 {
@@ -64,8 +71,12 @@ static void tap_out(bool final_tms, const uint8_t *in, size_t cycles)
     (void)in;
     (void)cycles;
 }
+
 /**
  * @brief Discard repeated JTAG cycles without accessing hardware.
+ * @param[in] tms Ignored mode-select level.
+ * @param[in] tdi Ignored data level.
+ * @param[in] cycles Requested bit count. No clocks are generated.
  */
 static void tap_cycle(bool tms, bool tdi, size_t cycles)
 {

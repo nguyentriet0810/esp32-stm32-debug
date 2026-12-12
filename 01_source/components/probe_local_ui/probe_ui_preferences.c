@@ -38,6 +38,7 @@ esp_err_t probe_ui_preferences_oled_save(uint8_t percent)
     {
         uint8_t previous = 0U;
         result = nvs_get_u8(handle, oled_key, &previous);
+        /* Only missing or mistyped entries are replaceable after a failed read. */
         if ((result == ESP_ERR_NVS_NOT_FOUND) || (result == ESP_ERR_NVS_TYPE_MISMATCH) ||
             ((result == ESP_OK) && (previous != percent)))
         {

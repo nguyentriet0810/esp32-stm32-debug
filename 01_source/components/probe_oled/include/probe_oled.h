@@ -71,7 +71,8 @@ esp_err_t probe_oled_startup_frame(probe_oled_startup_phase_t phase, uint8_t pro
  * @retval ESP_OK The contrast command was transferred.
  * @retval ESP_ERR_INVALID_ARG The panel I/O is unavailable or value exceeds 255.
  * @return I2C transfer errors are returned unchanged.
- * @pre probe_oled_init succeeded. Not reentrant or callable from ISR.
+ * @pre probe_oled_init succeeded.
+ * @note The UI task owns I2C access. This operation is synchronous and cannot run in an ISR.
  */
 esp_err_t probe_oled_contrast(unsigned int value);
 #endif

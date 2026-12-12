@@ -2,7 +2,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseElf, validateF103Image, verifyReadback } = require('../src/elf');
+const { parseElf, validateF103Image, verifyReadback } = require('../src/core/elf');
 const { elfFixture, target } = require('./helpers');
 
 test('ARM image preserves load bytes, reset vector and readback', () => {
