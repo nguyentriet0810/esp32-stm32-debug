@@ -24,6 +24,33 @@ bên trong `01_source` để giữ riêng báo cáo của mỗi lần phát hàn
 log, lệnh chạy, phiên bản/hash VSIX và hash mã production. Gate thất bại nếu một
 bài thất bại, timeout, không build được, hoặc catalog/source/ELF không còn khớp.
 
+## Kiểm thử Wi-Fi
+
+Chạy từ `01_source` với GCC và Node.js có sẵn trong PATH.
+
+```powershell
+.\.tooling\python-env\Scripts\python.exe tools/test_wifi_form_host.py
+node tests/wifi_portal_test.cjs
+```
+
+Bài C biên dịch mã xử lý mạng với driver mô phỏng, bao gồm kết nối đang dở,
+router đã liên kết nhưng chưa có IP, mất router giữa lần quét và driver bận
+liên tục. Bài giao diện kiểm tra nút mắt không gửi form, tự ẩn mật khẩu khi
+gửi hoặc ẩn trang, giữ nội dung khi gửi lỗi và xóa sau khi gửi thành công.
+
+Trên mạch, khi GDB và Live Watch đã nhả phiên, gõ `scan` một lần trên
+console. Chờ `net` báo `busy=NO scan=2` và `scan_result=ESP_OK`. Kiểm tra
+`status` và Discovery UDP sau khi probe trở lại STA. Lặp lại ngay khi
+console khởi động, trước khi STA có IP. Lệnh quét thứ hai gửi trong lúc
+bận sẽ bị từ chối. Không cần đổi SSID hoặc ghi lại mật khẩu cho các bước này.
+
+Ngày 17/12/2026, bản ứng dụng 0.9.0 có SHA-256
+`cf9a5d18bb5167526e3dae9fbfe6ccd51fc09bdbb6b8abc1fb788ebc323ff96b`
+đã quét thành công ba lần khi đã kết nối và hai lần khi khởi động. Sau
+lần khởi động đầu, STA nhận IP muộn hơn thời gian chờ 24 giây của script.
+Lần sau tìm thấy 4 mạng và xác nhận UDP sau khoảng 11 giây. Chưa tái hiện
+trên chính router yếu ban đầu. Log nằm cục bộ trong `.cache/wifi-portal-20261217/`.
+
 ## Thử trên C562 với VSIX đã giải nén
 
 [Nghiệm thu 0.9.0](C5_0_9_0_ACCEPTANCE.md) ghi kết quả thực tế và phạm vi đã thử.
@@ -58,6 +85,31 @@ node tools/test_extension_h503.cjs $probeIp --family c5 --expect-uid $saved.targ
 if ($LASTEXITCODE) { throw 'Xem trạng thái và kết quả khôi phục trong state.json' }
 node tools/test_extension_lan.cjs $probeIp "$trial/lan.json"
 ```
+
+## Thử trên G03/4 trắng 32 KiB
+
+[Bài thử G0](G0_0_9_0_ACCEPTANCE.md) chỉ dành cho DEV_ID `0x466` có chữ ký
+32 KiB và Flash chính trống. Dùng cùng các biến môi trường, bước kiểm tra
+COM9/UDP và cách lấy `$probeIp` như trên, đổi `$trial` sang thư mục mới cho G0.
+Không chạy các lệnh `--family c5`. Cần GCC, objcopy và GDB ARM cùng thư mục.
+
+Tạo backup bằng extension 0.9.0, giữ `backup.json` cạnh `backup.bin`. Đối chiếu
+UID với board cần thử trước khi chạy. Script kiểm tra bản sao và đọc lại
+Flash trước khi nạp. Nếu một trong hai ảnh có dữ liệu, script dừng.
+
+```powershell
+$manifest = Read-Host 'Đường dẫn backup.json của G03/4'
+$uid = Read-Host 'UID đã đối chiếu, 24 chữ số hex viết thường'
+node tools/test_extension_g0.cjs $probeIp $uid $manifest "$trial/acceptance" --test-blank
+if ($LASTEXITCODE) { throw 'Kiểm tra phase, testError, error và blankVerified trong state.json' }
+```
+
+Sau khi nạp, script thử debug và Live Watch rồi xóa 16 trang trong `finally`.
+Nếu nạp lỗi trước khi đối chiếu xong, script đọc lại chip. Script chỉ tự xóa
+ảnh dở dang khi UID khớp và mỗi byte đều là `FF` hoặc khớp ảnh thử ở cùng
+địa chỉ. Nếu đã trắng thì bỏ qua lệnh xóa và vẫn báo bài nạp thất bại.
+Nếu dây tuột, mất điện hoặc tiến trình bị dừng, việc xóa có thể chưa xong.
+Chỉ xác nhận chip trắng khi đã đọc lại toàn bộ và `blankVerified` là `true`.
 
 ## Phục hồi và đối chiếu
 

@@ -104,7 +104,7 @@ static void setup_scan_networks(void)
     static wifi_ap_record_t records[PROBE_WIFI_SCAN_MAX];
     probe_wifi_scan_results_t results = {0};
     uint16_t count = PROBE_WIFI_SCAN_MAX;
-    esp_err_t result = esp_wifi_scan_start(NULL, true);
+    esp_err_t result = probe_network_scan_start();
     if (result == ESP_OK)
     {
         result = esp_wifi_scan_get_ap_records(&count, records);

@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "ProbeDisplay")(type "KiCad")(uri "${KIPRJMOD}/ProbeDisplay.kicad_sym")(options "")(descr "On-board OLED display"))
+)

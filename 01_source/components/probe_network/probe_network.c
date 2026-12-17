@@ -17,7 +17,10 @@
 #include "esp_event.h"
 #include "esp_log.h"
 #include "esp_netif.h"
+#include "esp_timer.h"
 #include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "nvs.h"
 #include "probe_state.h"
 
@@ -25,6 +28,36 @@ static const char network_tag[] = "probe_network";
 static const char ap_name[] = "MAGIC-PROBE";
 static const char ap_password[] = "1234567890";
 static atomic_bool station_enabled;
+static atomic_bool scan_active;
+static esp_timer_handle_t reconnect_timer;
+static ESP_EVENT_DEFINE_BASE(PROBE_RECONNECT);
+
+/** @brief Coalesce disconnect events and give the setup AP time to serve the phone. */
+static void network_retry_later(void)
+{
+    if (atomic_load(&station_enabled) && !atomic_load(&scan_active))
+    {
+        /* A pending one-shot already covers this request. */
+        (void)esp_timer_start_once(reconnect_timer, 2000000U);
+    }
+}
+
+/** @brief Do not call the Wi-Fi driver or block the shared timer task. */
+static void network_retry_timer(void *context)
+{
+    (void)context;
+    if (esp_event_post(PROBE_RECONNECT, 0, NULL, 0U, 0U) != ESP_OK)
+    {
+        network_retry_later();
+    }
+}
+
+/** @brief Check association directly, including the interval before DHCP succeeds. */
+static bool network_station_offline(void)
+{
+    wifi_ap_record_t router = {0};
+    return esp_wifi_sta_get_ap_info(&router) == ESP_ERR_WIFI_NOT_CONNECT;
+}
 
 /**
  * @brief Reconnect an enabled station and publish network identity after DHCP.
@@ -37,19 +70,24 @@ static atomic_bool station_enabled;
 static void network_event(void *context, esp_event_base_t base, int32_t id, void *data)
 {
     (void)context;
-    if ((base == WIFI_EVENT) && (id == WIFI_EVENT_STA_START) && atomic_load(&station_enabled))
+    if (((base == WIFI_EVENT) && (id == WIFI_EVENT_STA_START)) || (base == PROBE_RECONNECT))
     {
-        (void)esp_wifi_connect();
+        if (atomic_load(&station_enabled) && !atomic_load(&scan_active) &&
+            ((base == WIFI_EVENT) || network_station_offline()) && (esp_wifi_connect() != ESP_OK))
+        {
+            network_retry_later();
+        }
+    }
+    else if ((base == WIFI_EVENT) && (id == WIFI_EVENT_STA_CONNECTED))
+    {
+        (void)esp_timer_stop(reconnect_timer);
     }
     else if ((base == WIFI_EVENT) && (id == WIFI_EVENT_STA_DISCONNECTED))
     {
         probe_state_t state = {0};
         probe_state_get(&state);
         probe_state_network(false, state.ssid, "192.168.4.1");
-        if (atomic_load(&station_enabled))
-        {
-            (void)esp_wifi_connect();
-        }
+        network_retry_later();
     }
     else if ((base == IP_EVENT) && (id == IP_EVENT_STA_GOT_IP) && (data != NULL))
     {
@@ -65,6 +103,36 @@ static void network_event(void *context, esp_event_base_t base, int32_t id, void
         probe_state_network(true, name, ip);
         ESP_LOGI(network_tag, "STA connected: ssid=%s ip=%s", name, ip);
     }
+}
+
+/** @brief Pause automatic joins while the worker owns a foreground or background scan. */
+esp_err_t probe_network_scan_start(void)
+{
+    if (atomic_exchange(&scan_active, true))
+    {
+        return ESP_ERR_INVALID_STATE;
+    }
+    (void)esp_timer_stop(reconnect_timer);
+    esp_err_t result = esp_wifi_scan_start(NULL, true);
+    /* IDF gives an in-progress STA join priority over a scan. Only cancel an
+     * unfinished join, never an associated station or the phone's SoftAP. */
+    bool cancelled = false;
+    for (unsigned int attempt = 0U; (result == ESP_ERR_WIFI_STATE) && (attempt < 10U); ++attempt)
+    {
+        if (!cancelled && atomic_load(&station_enabled) && network_station_offline())
+        {
+            cancelled = (esp_wifi_disconnect() == ESP_OK);
+        }
+        vTaskDelay(pdMS_TO_TICKS(150U));
+        result = esp_wifi_scan_start(NULL, true);
+    }
+    atomic_store(&scan_active, false);
+    /* A disconnect during a scan may have consumed the only reconnect event. */
+    if (atomic_load(&station_enabled) && network_station_offline())
+    {
+        network_retry_later();
+    }
+    return result;
 }
 /**
  * @brief Load persisted station credentials without logging their contents.
@@ -120,6 +188,15 @@ esp_err_t probe_network_start(void)
     if (result == ESP_OK)
     {
         result = esp_wifi_set_storage(WIFI_STORAGE_RAM);
+    }
+    if (result == ESP_OK)
+    {
+        const esp_timer_create_args_t retry = {.callback = network_retry_timer, .name = "sta_retry"};
+        result = esp_timer_create(&retry, &reconnect_timer);
+    }
+    if (result == ESP_OK)
+    {
+        result = esp_event_handler_register(PROBE_RECONNECT, 0, network_event, NULL);
     }
     if (result == ESP_OK)
     {
@@ -226,9 +303,9 @@ esp_err_t probe_network_provision(const char *ssid, const char *password)
                 (void)memcpy(config.sta.ssid, ssid, ssid_length);
                 (void)memcpy(config.sta.password, password, password_length);
                 config.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
-                /* Suppress reconnect callbacks until the replacement profile is installed. */
                 /* Suppress automatic reconnect while replacing the active station profile. */
                 atomic_store(&station_enabled, false);
+                (void)esp_timer_stop(reconnect_timer);
                 probe_state_network(false, ssid, "192.168.4.1");
                 (void)esp_wifi_disconnect();
                 result = esp_wifi_set_config(WIFI_IF_STA, &config);
@@ -236,6 +313,10 @@ esp_err_t probe_network_provision(const char *ssid, const char *password)
                 {
                     atomic_store(&station_enabled, true);
                     result = esp_wifi_connect();
+                    if (result != ESP_OK)
+                    {
+                        network_retry_later();
+                    }
                 }
             }
         }

@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-12",
+  "date": "2026-12-17",
   "counting": "Series/subseries rows; L4+, H7R/S and WB0 are separate rows. MP15 is counted separately from MCU rows. Not a count of orderable part numbers.",
   "families": [
     {
@@ -69,14 +69,18 @@
       "source": "stm32g0.c",
       "probe": "stm32g0_probe",
       "profile": "STM32G0",
-      "examples": "G03/4, G05/6, G07/8, G0B/C"
+      "examples": "G03/4, G05/6, G07/8, G0B/C",
+      "hardware": "STM32G03/4 DEV_ID 0x466 on firmware and VSIX 0.9.0 at 100 kHz without nRST. 64 KiB map bounded to 32 KiB by signature. Full Flash write/readback, hardware breakpoints, step, Live Watch and verified return to erased state",
+      "note": "One 32 KiB sample only. Other G0 variants and nonblank restore untested here. See G0_0_9_0_ACCEPTANCE.md"
     },
     {
       "series": "G4",
       "source": "stm32l4.c",
       "probe": "stm32l4_probe",
       "profile": "STM32G4",
-      "examples": "G43, G47, G49"
+      "examples": "G43, G47, G49",
+      "hardware": "STM32G47 DEV_ID 0x469 on firmware and VSIX 0.9.0. GDB attach, step, hardware breakpoint, Live Watch, 512 KiB backup, two-bank program and erase at 1 MHz. Original restored and verified byte-for-byte with a same-session attach retry",
+      "note": "Blank Flash returned E01 on first attach. Unassisted restore from blank and other G4 variants pending. See G4_0_9_0_DEBUG.md"
     },
     {
       "series": "H5",
@@ -169,7 +173,8 @@
       "probe": "stm32l4_probe",
       "profile": "STM32U5",
       "examples": "U535/545, U575/585, U59x/5Ax, U5Fx/5Gx",
-      "note": "Bank size, TrustZone and large memories need additional coverage; profile alone is not full device validation"
+      "hardware": "STM32U575/585 DEV_ID 0x482 on firmware and VSIX 0.9.0 without nRST. GDB step, hardware breakpoint, Live Watch and 2 MiB two-bank program, erase, restore and independent byte verification passed at a 2 MHz Flash setting with 600 s batch timeout",
+      "note": "One 4 MHz load failed after 40944 bytes matched. Original fully restored. TZEN=0, other configurations and variants pending. See U5_0_9_0_ACCEPTANCE.md"
     },
     {
       "series": "WB",
@@ -216,7 +221,8 @@
       "examples": "WBA2/5/6; NS unprotected Flash",
       "uid_bits": 96,
       "client_metadata_required": true,
-      "note": "Native controller, host register-model tests; no silicon HIL. Conservative family RAM intersection; RDP/TZEN states expose no Flash callbacks; WBA6 geometry above 128 pages/bank rejected"
+      "hardware": "STM32WBA6x DEV_ID 0x4b0, SWD part 0x4b00, 2 MiB dual bank, TZEN=0, firmware and VSIX 0.9.0 without nRST. GDB step, breakpoint, Live Watch and small writes across bank boundary passed",
+      "note": "Full program and Restore reported write errors at 2 MHz. Independent 2 MiB readback matched original. WBA6 1 MiB and WBA2/5 pending. Conservative WBA2/5 RAM maps. See WBA6_0_9_0_ACCEPTANCE.md"
     },
     {
       "series": "WL3",

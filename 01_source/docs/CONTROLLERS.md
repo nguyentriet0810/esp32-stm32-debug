@@ -73,6 +73,8 @@ WRP preflight, RDP/TZEN, ECCD, controller timeout/error và bus fault/exception
 ở từng transaction của erase/program. Bốn mutation sai bank, sai IRQRAW, quảng bá
 Flash khi TZEN và bỏ ECC guard phải compile được rồi bị assertion phát hiện.
 Mutation thứ năm kiểm tra việc khai dư SRAM WBA6 G.
+Mutation thứ sáu bỏ qua đối chiếu DEV_ID khi part là `0x4b00`. Test phải
+phát hiện lỗi ngay cả khi chữ ký Flash, dung lượng và option bytes đều hợp lệ.
 
 Gate còn chạy 36 ca callback production H5/C5 cho first/last sector ở hai bank,
 6 bit lỗi status, bus-read error, unlock bị từ chối, lock lại và lệnh program;
@@ -85,8 +87,9 @@ Các bộ test F4 geometry và WB0 geometry vẫn chạy trong regression gate. 
 register đầy đủ cho các controller cũ F1/F4/L4/U5/H5/H7 và HIL bank/security khi có
 board vẫn là công việc tiếp theo.
 
-**WBA/WL3 chưa có silicon HIL.** Hồi quy trên F401 chỉ xác nhận driver/backend mới
-không làm hỏng đường F4 đã có; không thay thế nghiệm thu WBA/WL3. Các family khác
-có driver/profile cũng không được tự nâng trạng thái thành đã nghiệm thu.
+**Đã thử [WBA6 2 MiB trên mạch thật](WBA6_0_9_0_ACCEPTANCE.md) với firmware 0.9.0.**
+Trên mẫu này, SWD báo part `0x4b00`. Driver chấp nhận riêng giá trị đó khi
+`DBGMCU.DEV_ID` xác nhận `0x4b0`, giữ nguyên part gốc và các điều kiện bảo vệ.
+WBA6 1 MiB, WBA2, WBA5 và WL3 vẫn cần thử trên mạch thật.
 
 MPU/boot media, external Flash và STM8/SWIM là các nhánh riêng. N6 tiếp tục bỏ qua.

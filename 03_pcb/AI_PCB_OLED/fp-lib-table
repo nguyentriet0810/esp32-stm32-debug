@@ -1,0 +1,6 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "Display")(type "KiCad")(uri "${KIPRJMOD}/Display.pretty")(options "")(descr "SH1106 module with mounting posts"))
+  (lib (name "Probe")(type "KiCad")(uri "${KIPRJMOD}/../AI_PCB/Probe.pretty")(options "")(descr "Preserved embedded microSD footprint from layout_manual"))
+  (lib (name "Magic")(type "KiCad")(uri "${KIPRJMOD}/../AI_PCB/Magic.pretty")(options "")(descr "Original project graphics"))
+)

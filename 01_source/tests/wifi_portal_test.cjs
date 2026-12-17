@@ -9,7 +9,8 @@ const html = fs.readFileSync(path.join(__dirname, '../components/probe_wifi_setu
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const elements = new Map();
 const element = () => ({
-    textContent: '', value: '', disabled: false, children: [],
+    textContent: '', value: '', disabled: false, children: [], attributes: {},
+    setAttribute(name, value) { this.attributes[name] = value; },
     addEventListener(event, callback) { this[event] = callback; },
     replaceChildren() { this.children = []; },
     append(child) { this.children.push(child); }
@@ -24,7 +25,7 @@ let scan = {state: 0, result: 'ESP_OK', networks: []};
 let holdPost, postError, offline = false, releasePost, setupEnabled = true;
 const posts = [];
 const context = vm.createContext({
-    document: {getElementById: get, createElement: element}, TextEncoder, URLSearchParams, AbortController,
+    document: {...element(), getElementById: get, createElement: element}, TextEncoder, URLSearchParams, AbortController,
     setTimeout, clearTimeout, setInterval() {},
     async fetch(url, options) {
         if (offline) throw new Error('offline');
@@ -46,6 +47,10 @@ const submit = () => get('wifi').submit({preventDefault() {}});
 
 /** @brief Exercise the production script, including concurrent poll/POST and retry paths. */
 async function main() {
+    const field = get('password'), eye = get('toggle-password');
+    assert.match(html, /<input id="password"[^>]+type="password"/);
+    assert.match(html, /<button id="toggle-password" type="button"[^>]+aria-controls="password"[^>]+aria-label="Show password"/);
+    field.type = 'password';
     run(script);
     await tick();
     assert.equal(get('save').disabled, false);
@@ -54,9 +59,27 @@ async function main() {
     assert.match(html, /<html lang="en">/);
     get('ssid').value = 'Cafe & Lab';
     get('password').value = 'demo-only1';
+    eye.click();
+    assert.equal(field.type, 'text');
+    assert.equal(eye.attributes['aria-label'], 'Hide password');
+    await run('refresh()');
+    assert.equal(field.type, 'text', 'poll must not undo the user choice');
+    eye.click();
+    assert.equal(field.type, 'password');
+    assert.equal(eye.attributes['aria-label'], 'Show password');
+    eye.click();
+    context.document.hidden = true;
+    context.document.visibilitychange();
+    assert.equal(field.type, 'password');
+    context.document.hidden = false;
+    eye.click();
+    assert.equal(field.value, 'demo-only1');
+    assert.equal(posts.length, 0, 'revealing the password must never submit it');
     holdPost = true;
     const saving = submit();
     await tick();
+    assert.equal(field.type, 'password');
+    assert.equal(eye.disabled, true);
     assert.equal(posts.length, 1);
     assert.equal(posts[0].options.body.toString(), 'ssid=Cafe+%26+Lab&password=demo-only1');
     assert.equal(posts[0].options.headers['X-Probe-Token'], 'fixture-token');
@@ -67,6 +90,7 @@ async function main() {
     holdPost = false;
     releasePost();
     await saving;
+    assert.equal(eye.disabled, false);
     assert.equal(get('password').value, '');
     state = {...state, connected: true, ssid: 'Cafe & Lab', ip: '192.168.1.22',
         ping: 2, sent: 3, received: 3, mean_ms: 2, gateway: '192.168.1.1'};
@@ -83,7 +107,9 @@ async function main() {
     assert.equal(posts.length, count, 'SSID limit is UTF-8 bytes');
     get('ssid').value = 'Lab';
     postError = 'debug_busy';
+    eye.click();
     await submit();
+    assert.equal(field.type, 'password');
     assert.match(get('message').textContent, /active debug session/);
     assert.equal(get('password').value, 'demo-only1', 'failed save allows editing/retry');
     offline = true;
@@ -122,6 +148,7 @@ async function main() {
     state = {...state, scan: 3, scan_revision: 2};
     await run('refresh()');
     assert.match(get('scan-status').textContent, /Scan failed.*ESP_ERR_WIFI_STATE/);
+    assert.match(get('scan-status').textContent, /enter the network name/);
     scan = {state: 2, result: 'ESP_OK', networks: []};
     state = {...state, scan: 2, scan_revision: 3, ping: 3};
     await run('refresh()');
@@ -135,6 +162,6 @@ async function main() {
     setupEnabled = true;
     await run('refresh()');
     assert.equal(get('save').disabled, false);
-    console.log('PASS: English Wi-Fi page, UTF-8 limits, save/Ping, scan selection/escaping, empty/error/busy results and retry');
+    console.log('PASS: password visibility, UTF-8 limits, save/Ping, scan selection/escaping, empty/error/busy results and retry');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

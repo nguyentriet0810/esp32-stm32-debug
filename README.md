@@ -19,6 +19,7 @@ VS Code + ARM GDB  ── Wi-Fi / LAN ──►  ESP32-S3  ── SWD ──► 
 | [01_source](01_source/README.md) | Firmware ESP32-S3, ESP-IDF v6.1, Black Magic Debug v2.1.0, công cụ build và kiểm thử |
 | [02_document](02_document/01_project_overview.md) | Mục lục tài liệu, kiến trúc, cấu hình, nghiệm thu và hướng dẫn sử dụng |
 | [03_pcb](03_pcb/AI_PCB/) | Project KiCad AI_PCB, schematic revision C, PCB REV 1.0, footprint và model 3D |
+| [03_pcb/AI_PCB_OLED](03_pcb/AI_PCB_OLED/README.md) | Bản thử REV 1.1 với OLED SH1106 1,3 inch, bốn trụ đỡ và dưỡng in 1:1 |
 | [04_extension_for_vscode](04_extension_for_vscode/README.md) | Extension MAGIC, gateway GDB, Live Watch, Plotter, backup và restore |
 
 ## Dùng probe với project STM32

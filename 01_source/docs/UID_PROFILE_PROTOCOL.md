@@ -25,10 +25,10 @@ không phải bảng địa chỉ cố định thay cho descriptor.
 | L552, L562 | `0x0bfa0590` / 3 | `0x0bfa05e0` / 2 / `kib` | `0xe0044000` | `0x08000000` | Import metadata và guard; lỗi quyền TrustZone phải chặn thao tác |
 | H7R3/R7/S3/S7 | `0x08fff800` / 3 | `null` / 0 / `fixed-64k` | `0x5c001000` | `0x08000000` | Internal Flash cố định 64 KiB, kiểm live DEV_ID `0x485`; external Flash là năng lực riêng |
 | WB0 | `0x10001ef0` / **2** | `0x40001014` / **4** / `words-minus-one` | `0x40000000` | **`0x10040000`** | Parser/backup UID64, signature packed và guard; backend hiện nhận AP part `0x01e`, chủ yếu WB06/07 |
-| WBA20/23/25 | `0x0bf8d700` / 3 | `0x0bf8d7a0` / 2 / `kib` | `0xe0044000` | `0x08000000` | Metadata có; **native WBA Flash driver chưa có** |
-| WBA50/52/54/55/5M | `0x0bf90700` / 3 | `0x0bf907a0` / 2 / `kib` | `0xe0044000` | `0x08000000` | Metadata có; **native WBA Flash driver chưa có** |
-| WBA62/63/64/65/6M | `0x0bfa0700` / 3 | `0x0bfa07a0` / 2 / `kib` | `0xe0044000` | `0x08000000` | Metadata có; **native WBA Flash driver chưa có** |
-| WL3 | `0x10001ef0` / **2** | `0x40001014` / **4** / `words-minus-one` | `0x40000000` | **`0x10040000`** | Parser/backup UID64; **native WL3 Flash driver chưa có**, không dùng nhầm WLxx |
+| WBA20/23/25 | `0x0bf8d700` / 3 | `0x0bf8d7a0` / 2 / `kib` | `0xe0044000` | `0x08000000` | [Driver WBA2](CONTROLLERS.md) đã thử bằng mô hình thanh ghi |
+| WBA50/52/54/55/5M | `0x0bf90700` / 3 | `0x0bf907a0` / 2 / `kib` | `0xe0044000` | `0x08000000` | [Driver WBA5](CONTROLLERS.md) đã thử bằng mô hình thanh ghi |
+| WBA62/63/64/65/6M | `0x0bfa0700` / 3 | `0x0bfa07a0` / 2 / `kib` | `0xe0044000` | `0x08000000` | [Đã thử một WBA6 2 MiB](WBA6_0_9_0_ACCEPTANCE.md) với TZEN tắt |
+| WL3 | `0x10001ef0` / **2** | `0x40001014` / **4** / `words-minus-one` | `0x40000000` | **`0x10040000`** | UID64, [driver WL3](CONTROLLERS.md) riêng đã thử bằng mô hình thanh ghi |
 | MP15 Cortex-M4 | `0x5c005234` / 3 | `null` / 0 / `none` | `0x50081000` | `0x00000000` (không có internal Flash) | Hiển thị UID/debug; `can_flash=false`, `no_internal_flash` |
 
 UID/layout mới được kiểm từ **39 header ST đã ghim commit và SHA-256**, gồm:

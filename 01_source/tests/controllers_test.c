@@ -362,6 +362,35 @@ int main(void)
             break;
         }
     assert(wba6);
+    /* Real WBA6 DP part and DBGMCU.DEV_ID differ. A scan hint alone must
+     * never authorize a different controller or a generic shifted ID. */
+    reset(wba6, 0xaaU | FACT_WBA_DUAL, 2048U);
+    cleanup();
+    device.part_id = 0x4b00U;
+    assert(stm32wba_probe(&device) && device.part_id == 0x4b00U);
+    assert(strcmp(device.driver, "STM32WBA6x") == 0 && device.flash);
+    assert(device.flash->length == 2097152U && device.flash->blocksize == 8192U);
+    assert(device.flash->erase(device.flash, 0x081fe000U, 8192U));
+    ++cases;
+    cleanup();
+    device.part_id = 0x4b01U;
+    assert(!stm32wba_probe(&device) && !device.flash && !device.ram);
+    ++cases;
+    reset(wba6, 0xaaU | FACT_WBA_DUAL | FACT_WBA_TZEN, 2048U);
+    cleanup();
+    device.part_id = 0x4b00U;
+    assert(stm32wba_probe(&device) && !device.flash);
+    ++cases;
+    cleanup();
+    /* Keep density, signature address and options valid. Only DEV_ID
+     * disagrees with the debug port, independently of the fixture order. */
+    source_case_s mismatch = *wba6;
+    mismatch.part = 0x492U;
+    model.source = &mismatch;
+    model.options = 0xaaU | FACT_WBA_DUAL;
+    device.part_id = 0x4b00U;
+    assert(!stm32wba_probe(&device) && !device.flash && !device.ram);
+    ++cases;
     for (size_t layout = 0U; layout < sizeof(manual_layouts) / sizeof(manual_layouts[0]); ++layout)
         for (unsigned int swap = 0U; swap < 2U; swap++)
         {

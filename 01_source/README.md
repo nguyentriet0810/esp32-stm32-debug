@@ -9,6 +9,21 @@ ESP-IDF v6.1, Black Magic Debug v2.1.0 và ICD v1.4. Trên máy tính, cài
 
 ## Phạm vi đã thử trên mạch
 
+Ngày 17/12/2026, [STM32WBA6x 2 MiB](docs/WBA6_0_9_0_ACCEPTANCE.md) đã nhận
+đúng chip, chạy từng lệnh, dừng ở breakpoint phần cứng và đọc Live Watch.
+Ghi và xóa từng vùng nhỏ đạt. **Nạp và Restore toàn ảnh ở 2 MHz đều báo
+lỗi ghi.** Đã đọc lại và xác nhận đủ 2 MiB khớp bản gốc.
+
+Ngày 17/12/2026, [STM32U575/585](docs/U5_0_9_0_ACCEPTANCE.md) đã nạp, xóa
+và khôi phục đủ 2 MiB ở 2 MHz với `magicProbe.operationTimeoutSeconds` đặt
+600 giây. Lượt nạp ở 4 MHz gặp lỗi ghi. Trên [STM32G47](docs/G4_0_9_0_DEBUG.md),
+Restore từ Flash trắng cần thử lại attach trong cùng phiên.
+
+Ngày 14/12/2026, [STM32G03/4, DEV_ID 0x466](docs/G0_0_9_0_ACCEPTANCE.md)
+đã chạy được với firmware và VSIX 0.9.0 ở 100 kHz, không nối nRST.
+Đã nạp và đọc đối chiếu 32 KiB, thử breakpoint, chạy từng lệnh, đọc Live Watch
+và xác minh toàn bộ Flash chính trở về trạng thái trắng.
+
 Ngày 12/12/2026, bản 0.9.0 đạt 15/15 bài trên NUCLEO-C562RE ở 400 kHz,
 không nối nRST. Bài thử dùng ARM GDB và module từ VSIX. Đã khôi phục
 524.288 byte Flash gốc và đối chiếu từng byte. Xem [báo cáo C562](docs/C5_0_9_0_ACCEPTANCE.md)
@@ -28,6 +43,12 @@ trước khi xác nhận cho từng board. F5 trên hai debugger cũng cần ngh
 Dùng mạng LAN tin cậy. Trong monitor gõ `status` để xem IP và `diag` để xem
 thống kê. Trong extension chọn **Scan LAN**, chọn đúng probe rồi kiểm tra target.
 Lưu bản sao Flash trước khi chạy bài có ghi dữ liệu.
+
+Để đổi router, bật STA setup trên OLED, kết nối điện thoại với AP của probe
+và mở [trang Wi-Fi](http://192.168.4.1/). Chọn **Scan Wi-Fi** hoặc nhập SSID
+2,4 GHz. Chạm biểu tượng mắt để kiểm tra mật khẩu vừa nhập. Trang tự ẩn
+mật khẩu khi gửi hoặc chuyển sang ứng dụng khác. Khi router mất sóng,
+probe tạm hoãn kết nối lại trong lúc quét. Xem [kiểm thử Wi-Fi](docs/REGRESSION.md#kiểm-thử-wi-fi).
 
 - [Pin, OLED, encoder và Wi-Fi](../02_document/05_hardware_and_local_ui.md)
 - [Giao thức LAN](../04_extension_for_vscode/docs/FIRMWARE_ICD.md)

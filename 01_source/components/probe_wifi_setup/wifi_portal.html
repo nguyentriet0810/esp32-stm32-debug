@@ -15,6 +15,11 @@ p{color:#b7c7be;margin:12px 0}.card{background:#192326;border:1px solid #344440;
 label{display:block;font-weight:650;margin:18px 0 7px}input,select{width:100%;min-width:0;border:1px solid #52645c;border-radius:9px;background:#101719;color:inherit;padding:13px;font:inherit}
 input:focus,select:focus{outline:2px solid #91e7b8;outline-offset:2px}button{width:100%;border:0;border-radius:9px;padding:14px;font:inherit;font-weight:750;background:#9aebbd;color:#10251a;cursor:pointer;margin-top:20px}
 button.secondary{background:#293c34;color:#d4f4e2;border:1px solid #526b5b;margin-top:12px}button:disabled{opacity:.5;cursor:wait}
+.password-field{position:relative}.password-field input{padding-right:54px}
+#password::-ms-reveal{display:none}
+#toggle-password{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;background:transparent;color:#a5efc6}
+#toggle-password:focus-visible{outline:2px solid currentColor}#toggle-password:active{background:#293c34}
+#password[type=password]+button .slash{display:none}
 .status{display:inline-block;border-radius:20px;padding:5px 11px;background:#293b33;color:#c4e8d4;font-size:13px}
 .online{background:#17482f;color:#a5efc6}.small{font-size:13px}.mono{font-family:ui-monospace,monospace;overflow-wrap:anywhere}
 .result{min-height:26px;color:#e2eadc}h2{font-size:19px;margin:0 0 8px}.note{border-left:3px solid #739d84;padding-left:12px}
@@ -28,7 +33,13 @@ button.secondary{background:#293c34;color:#d4f4e2;border:1px solid #526b5b;margi
 <label for="networks">Available networks</label><select id="networks"><option value="">Scan to find nearby networks</option></select>
 <p id="scan-status" class="small" role="status" aria-live="polite">Scan 2.4 GHz networks or enter an SSID below.</p>
 <form id="wifi" method="post" action="/api/wifi"><label for="ssid">Network name · SSID</label><input id="ssid" name="ssid" maxlength="32" required autocomplete="off" spellcheck="false" placeholder="2.4 GHz Wi-Fi name">
-<label for="password">Password</label><input id="password" name="password" type="password" minlength="8" maxlength="63" required autocomplete="new-password" placeholder="Wi-Fi password">
+<label for="password">Password</label>
+<div class="password-field">
+<input id="password" name="password" type="password" minlength="8" maxlength="63" required autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Wi-Fi password">
+<button id="toggle-password" type="button" aria-controls="password" aria-label="Show password" title="Show password">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18"/>
+</svg></button></div>
 <p class="small">Use a 2.4 GHz WPA2 network with an 8–63 byte password. Open networks are not supported.</p>
 <button id="save" type="submit">Save and connect</button></form>
 <p id="message" class="result" role="status" aria-live="polite"></p></section>
@@ -41,11 +52,20 @@ button.secondary{background:#293c34;color:#d4f4e2;border:1px solid #526b5b;margi
 </main><script>
 'use strict';
 const byId=id=>document.getElementById(id);
+const passwordField=byId('password'),togglePassword=byId('toggle-password');
+function showPassword(visible){
+  passwordField.type=visible?'text':'password';
+  togglePassword.title=visible?'Hide password':'Show password';
+  togglePassword.setAttribute('aria-label',togglePassword.title);
+}
+togglePassword.addEventListener('click',()=>showPassword(passwordField.type==='password'));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)showPassword(false);});
 // pending tracks the HTTP request. busy tracks work still running on the probe.
 let token='', busy=false, pending=false, polling=false, connected=false, submitted=false, scanRevision=-1;
 const pingLabels=['Not tested yet.','Pinging router…','','No ICMP reply. The router may block ping; Wi-Fi can still be connected.','Not connected to a router.','Could not start the test.'];
 function buttons(){
   byId('save').disabled=pending||busy||!token;
+  togglePassword.disabled=pending;
   byId('ping').disabled=pending||busy||!token||!connected;
   byId('scan').disabled=pending||busy||!token;
   byId('networks').disabled=pending||busy;
@@ -74,7 +94,9 @@ async function refreshScan(status){
       option.disabled=!network.secured;select.append(option);
     }
     select.value=previous;
-    byId('scan-status').textContent=result.state===3?`Scan failed (${result.result}). Wait for Wi-Fi, then retry.`:
+    byId('scan-status').textContent=result.state===3&&result.result==='ESP_ERR_WIFI_STATE'?
+      'Scan failed (ESP_ERR_WIFI_STATE). The probe is reconnecting. Try again or enter the network name below.':
+      result.state===3?`Scan failed (${result.result}). Wait for Wi-Fi, then retry.`:
       result.state===0?'Scan 2.4 GHz networks or enter an SSID below.':
       result.networks.length?`${result.networks.length} networks found. Hidden network? Enter its SSID below.`:'No networks found. Move closer and scan again.';
     scanRevision=status.scan_revision;
@@ -118,6 +140,7 @@ async function post(path,body){
 }
 byId('wifi').addEventListener('submit',async event=>{
   event.preventDefault();if(busy||pending)return;
+  showPassword(false);
   const ssid=byId('ssid').value,password=byId('password').value;
   // The firmware limits UTF-8 bytes. A visible character can use several bytes.
   if(new TextEncoder().encode(ssid).length>32||new TextEncoder().encode(password).length>63){byId('message').textContent='SSID: up to 32 bytes. Password: up to 63 bytes.';return;}

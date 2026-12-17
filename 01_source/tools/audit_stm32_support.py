@@ -82,7 +82,7 @@ def main():
         lines.append(f"| {row['series']} | `{row['source']}` / `{row['probe']}` | {status} | {row['examples']} | {notes} |")
     lines += ['', '## Nhóm còn thiếu hoặc cần giao diện khác', '', '| Nhóm | Khoảng trống |', '|---|---|']
     lines += [f"| {row['series']} | {row['reason']} |" for row in catalog['missing_or_different_transport']]
-    lines += ['', 'Firmware 0.8.4 thêm native driver WBA2/5/6 và WL3; kiểm thử host bằng mô hình thanh ghi, chưa có HIL. [Phạm vi controller](CONTROLLERS.md) ghi giới hạn RAM/security/bank. N6 được bỏ qua theo yêu cầu người dùng.', '',
+    lines += ['', 'Firmware 0.8.4 thêm driver WBA2/5/6 và WL3. Từ 0.9.0 đã thử [WBA6 2 MiB trên mạch thật](WBA6_0_9_0_ACCEPTANCE.md). WBA2/5 và WL3 mới thử bằng mô hình thanh ghi. [Phạm vi controller](CONTROLLERS.md) ghi giới hạn RAM, bảo vệ và bank. N6 được bỏ qua theo yêu cầu người dùng.', '',
         '## UID mới và client', '',
         'Firmware 0.8.3 bổ sung U0/U3/L5/H7R/S/WB0, WBA/WL3 và UID-only MP15. Chọn `monitor magic_info identity-v1` chỉ khi client đã dùng trường `identity` để tạo guard địa chỉ/độ rộng/encoding và chấp nhận UID64 thật. `monitor magic_info` mặc định chặn nạp các profile cần client mới bằng `identity_metadata_client_required`; F1/F4 thông thường giữ tương thích 0.8.2.', '',
         'WB0/WL3 dùng `stm32-u32-words64-hex` với 16 ký tự, không đệm thành UID96. MP15 có UID nhưng không được công bố khả năng nạp NAND/eMMC hoặc external Flash chỉ vì đọc được UID.', '',

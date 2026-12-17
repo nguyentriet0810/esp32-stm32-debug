@@ -182,7 +182,10 @@ static bool wba_write(target_flash_s *flash, target_addr_t address, const void *
 /** @brief Register RAM first and add Flash callbacks only for usable bank layouts. */
 bool stm32wba_probe(target_s *target)
 {
-    const uint16_t part = target->part_id;
+    /* The WBA6 debug port can report 0x4b00 while DBGMCU.DEV_ID is 0x4b0.
+     * Accept this exact alias only. Keep the independent DBGMCU check below
+     * and preserve the raw port identity for other probes and diagnostics. */
+    const uint16_t part = (target->part_id == 0x4b00U) ? 0x4b0U : target->part_id;
     if (part != 0x4b2U && part != 0x492U && part != 0x4b0U)
         return false;
     uint32_t id, options;

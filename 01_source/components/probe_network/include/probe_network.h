@@ -22,6 +22,13 @@
  */
 esp_err_t probe_network_start(void);
 /**
+ * @brief Run one blocking portal scan without competing with automatic STA reconnects.
+ * @pre Call from the setup worker holding the debug configuration reservation.
+ * @return ESP_OK when the worker can collect the SDK records, otherwise the Wi-Fi error.
+ * @note The caller must collect or clear the SDK list. The setup AP remains active.
+ */
+esp_err_t probe_network_scan_start(void);
+/**
  * @brief Persist a station profile and request a connection from a provisioning task.
  * @param[in] ssid Borrowed NUL-terminated UTF-8 SSID, 1..32 bytes.
  * @param[in] password Borrowed NUL-terminated WPA password, 8..63 bytes; never logged.
