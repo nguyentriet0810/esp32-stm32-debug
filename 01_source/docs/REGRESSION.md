@@ -24,6 +24,20 @@ bên trong `01_source` để giữ riêng báo cáo của mỗi lần phát hàn
 log, lệnh chạy, phiên bản/hash VSIX và hash mã production. Gate thất bại nếu một
 bài thất bại, timeout, không build được, hoặc catalog/source/ELF không còn khớp.
 
+## Attach khi bảng vector đã bị xóa
+
+Gate `blank-attach` dùng CMake để sinh lại mã Cortex-M từ backend đã ghim.
+`tools/test_blank_attach_host.py` biên dịch chính hàm `cortexm_halt_poll`
+với mô hình thanh ghi ở `tests/blank_attach_test.c`. Thử cả hai địa chỉ
+bảng vector lúc khởi động, lỗi đọc từng bước, vector chỉ bị xóa một phần,
+VTOR chuyển sang RAM, CPU đang chạy, lỗi khi đã attach và các lõi khác.
+Đường xử lý riêng chỉ được chạy sau khi CPU đã dừng. Đọc lỗi phải chặn attach.
+
+Khi có board, xác minh lại bằng GDB và VSIX sau khi sao lưu ứng dụng.
+Thử một lệnh attach mỗi phiên, không thêm `maintenance packet vAttach;1`.
+Kiểm tra thanh ghi, UID, map, ảnh trắng và đối chiếu độc lập sau Restore.
+Xem [lượt thử WB35/55](WB_0_9_0_ACCEPTANCE.md).
+
 ## Kiểm thử Wi-Fi
 
 Chạy từ `01_source` với GCC và Node.js có sẵn trong PATH.

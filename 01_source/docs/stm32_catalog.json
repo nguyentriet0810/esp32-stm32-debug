@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-17",
+  "date": "2026-12-18",
   "counting": "Series/subseries rows; L4+, H7R/S and WB0 are separate rows. MP15 is counted separately from MCU rows. Not a count of orderable part numbers.",
   "families": [
     {
@@ -79,8 +79,8 @@
       "probe": "stm32l4_probe",
       "profile": "STM32G4",
       "examples": "G43, G47, G49",
-      "hardware": "STM32G47 DEV_ID 0x469 on firmware and VSIX 0.9.0. GDB attach, step, hardware breakpoint, Live Watch, 512 KiB backup, two-bank program and erase at 1 MHz. Original restored and verified byte-for-byte with a same-session attach retry",
-      "note": "Blank Flash returned E01 on first attach. Unassisted restore from blank and other G4 variants pending. See G4_0_9_0_DEBUG.md"
+      "hardware": "STM32G47 DEV_ID 0x469 on firmware and VSIX 0.9.0. GDB attach, step, hardware breakpoint, Live Watch, 512 KiB backup, two-bank program and erase at 1 MHz. After the E01 fix, Restore from blank passed at 1 MHz without attach retry or nRST",
+      "note": "First attach on blank Flash passed at 100/400 kHz and 1/2 MHz. Other G4 variants pending. See G4_0_9_0_DEBUG.md"
     },
     {
       "series": "H5",
@@ -181,7 +181,9 @@
       "source": "stm32l4.c",
       "probe": "stm32l4_probe",
       "profile": "STM32WB",
-      "examples": "WB1x, WB35/55; security-dependent access"
+      "examples": "WB1x, WB35/55; security-dependent access",
+      "hardware": "WB35/55 DEV_ID 0x495, CPU1 M4 on firmware and VSIX 0.9.0 without nRST. Step, hardware breakpoint, Live Watch, 824 KiB app backup, program, range erase and byte-verified Restore at 2 MHz",
+      "note": "After the E01 fix, first attach passed on blank CPU1 Flash at 100/400 kHz and 1/2 MHz. Restore passed without retry. Physical 1024 KiB, SFSA 0xce. CPU2, protected area, mass erase and WB1x untested. See WB_0_9_0_ACCEPTANCE.md"
     },
     {
       "series": "WB0",
@@ -221,8 +223,8 @@
       "examples": "WBA2/5/6; NS unprotected Flash",
       "uid_bits": 96,
       "client_metadata_required": true,
-      "hardware": "STM32WBA6x DEV_ID 0x4b0, SWD part 0x4b00, 2 MiB dual bank, TZEN=0, firmware and VSIX 0.9.0 without nRST. GDB step, breakpoint, Live Watch and small writes across bank boundary passed",
-      "note": "Full program and Restore reported write errors at 2 MHz. Independent 2 MiB readback matched original. WBA6 1 MiB and WBA2/5 pending. Conservative WBA2/5 RAM maps. See WBA6_0_9_0_ACCEPTANCE.md"
+      "hardware": "STM32WBA65 DEV_ID 0x4b0, SWD part 0x4b00, 2 MiB dual bank, TZEN=0, firmware and VSIX 0.9.0 without nRST. GDB step, breakpoint, Live Watch, full program, erase and byte-verified Restore passed at a 2 MHz Flash setting after the burst update",
+      "note": "600 s batch timeout for 2 MiB. WBA6 1 MiB and WBA2/5 pending. Conservative WBA2/5 RAM maps. See WBA6_0_9_0_ACCEPTANCE.md"
     },
     {
       "series": "WL3",

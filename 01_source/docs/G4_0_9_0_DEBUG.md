@@ -1,9 +1,8 @@
-# STM32G4 · Debug, nạp, xóa và khôi phục ngày 17/12/2026
+# STM32G4 · Debug, nạp, xóa và khôi phục ngày 17–18/12/2026
 
-**Đã khôi phục đúng 524.288 byte chương trình gốc trên một mẫu STM32G47.**
-Nạp và xóa thành công. Restore khi Flash trắng cần thử lại thao tác attach
-trong cùng phiên. Chưa nghiệm thu Restore tự động từ chip trắng với bộ 0.9.0
-nguyên bản hoặc F5 từ giao diện VS Code. Không nối nRST.
+**Ngày 18/12, G47 trắng đã attach ngay lần đầu ở cả bốn tốc độ SWD.**
+Dùng cùng bản firmware đã sửa E01 trên WB và các module của VSIX 0.9.0.
+Không nối nRST. Chưa thử F5 từ giao diện VS Code.
 
 ## Cấu hình và nhận diện
 
@@ -45,7 +44,7 @@ Chỉ thử Flash chính từ `0x08000000` đến `0x0807ffff`.
 | Kiểm tra độc lập | Dữ liệu gốc chỉ nằm ở 9 trang đầu. Đã xóa lại 247 trang trống từ `0x08004800` đến hết Flash. Mở phiên mới, attach bình thường, thấy PC tại `0x080009aa` và đọc lại 512 KiB khớp bản gốc. |
 | Kết thúc | Live Watch báo CPU không halt trong 20/20 mẫu. Bộ đếm từ lúc khởi động ghi 33/33 phiên GDB và 3/3 phiên Live Watch đã đóng. SWD đã trả về 400 kHz. |
 
-### Lỗi cần xử lý khi Flash trắng
+### Lỗi E01 trước khi sửa · 17/12
 
 Ngay sau khi xóa và detach, `swd_scan` thấy STM32G47 nhưng `vAttach;1` trả
 `E01`. Cả 1 MHz, 400 kHz và 100 kHz đều gặp lỗi. Bắt đầu lại từ bước quét
@@ -70,3 +69,44 @@ có cùng SHA-256 nêu ở lượt đầu.
 |---|---|
 | Ảnh thử dạng BIN và dữ liệu đọc lại | `704424ffa298d1600aa6a951ef58088831739f3aaf7b28d656aa424b40a45834` |
 | 512 KiB sau khi xóa | `043e238a765f7cfbc62596a50e53c8ffb6b188a99357b0ebede251725d67589f` |
+
+## Thử lại lỗi E01 trên cùng board · 18/12
+
+UID trùng với mẫu ngày 17/12. Hai lượt Backup mới khớp từng byte với
+512 KiB gốc. Chỉ xóa 9 trang chứa dữ liệu bằng `erase_range` tại
+`0x08000000`, độ dài `0x4800`, rồi gửi `vFlashDone` và detach.
+247 trang còn lại đã trắng. Không dùng mass erase và không ghi option bytes.
+
+Ngay sau đó, `prepareRestore` của VSIX chạy thành công ở 1 MHz.
+Mở thêm các phiên mới ở 100 kHz, 400 kHz, 1 MHz và 2 MHz. Mỗi phiên
+GDB quét SWD và gửi một lệnh `attach 1`. Không có lệnh `vAttach` bổ sung
+hoặc thay đổi hàm gửi gói của VSIX. Kịch bản vẫn kiểm tra UID, chữ ký
+dung lượng và các thanh ghi bảo vệ trước khi ghi hoặc xóa.
+
+| Trạng thái khi CPU dừng trên chip trắng | Giá trị |
+|---|---|
+| PC, SP | `0xfffffffe`, `0xffffffd8` |
+| xPSR, LR | `0x01000003`, `0xfffffff9` |
+| ICSR, VTOR | `0x00000803`, `0x00000000` |
+| CFSR, HFSR | `0x00001001`, `0x40000000` |
+| Bốn word đầu tại `0x00000000` và `0x08000000` | Đều bằng `0xffffffff` |
+
+Các thanh ghi trùng với [WB trắng](WB_0_9_0_ACCEPTANCE.md). CPU vẫn ở
+HardFault. [Bản sửa attach](../components/probe_bmd/port/probe_stm32_attach.h)
+giữ CPU dừng để debugger truy cập mà không cố khôi phục thanh ghi từ stack
+không hợp lệ. Không cần thêm nhánh xử lý riêng cho G47.
+
+Backup trước Restore xác nhận đủ 524.288 byte đều bằng `FF`. SHA-256
+khớp ảnh trắng ngày 17/12. Log nằm trong `.cache/stm32-20261218-g4-attach/`.
+Xem `attach.json` và các tệp `blank-*-output.log`.
+
+Restore ở 1 MHz đạt 22 KB/s theo GDB và dừng tại reset handler
+`0x080002c0`. Bản đọc sau ghi khớp 524.288 byte gốc. Sau khi xóa lại
+247 trang vốn trống, Backup trong phiên mới vẫn khớp từng byte và SHA-256.
+Kiểm tra 14 tệp lệnh GDB của lượt này cho thấy mỗi tệp chỉ có một lệnh
+`attach 1`, không có lệnh thử lại. Nhật ký không ghi nhận `E01`.
+
+Sau Restore, `stepi` chuyển PC từ `0x080009aa` sang `0x080009ac`.
+Breakpoint phần cứng dừng đúng ở `0x08003fa2`. Live Watch đọc đủ 20/20
+mẫu CPUID, DHCSR và SRAM với S_HALT bằng 0. Đã đóng các phiên và trả SWD
+về 400 kHz. Không sửa hoặc nạp lại firmware probe trong lượt thử G47 này.

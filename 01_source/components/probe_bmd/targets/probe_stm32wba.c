@@ -8,6 +8,9 @@
  */
 #include "probe_flash_io.h"
 #include "probe_stm32_extra.h"
+#ifdef ESP_PLATFORM
+#include "esp_log.h"
+#endif
 #define WBA_REG 0x40022000U
 #define WBA_STATUS (WBA_REG + 0x20U)
 #define WBA_CONTROL (WBA_REG + 0x28U)
@@ -18,6 +21,10 @@
 #define WBA_DUAL 0x00200000U
 #define WBA_SWAP 0x00100000U
 #define WBA_TZEN 0x80000000U
+#define WBA6_BLOCK 1024U
+#define WBA6_BURST 128U
+#define WBA6_QUAD 16U
+#define WBA6_BWR 0x4000U
 typedef struct
 {
     /* Keep this member first so BMD callbacks can recover the enclosing allocation. */
@@ -32,6 +39,7 @@ typedef struct
 static bool wba_wait(target_s *target)
 {
     const uint32_t deadline = platform_time_ms() + 1000U;
+    unsigned int polls = 0U;
     do
     {
         uint32_t status;
@@ -43,7 +51,9 @@ static bool wba_wait(target_s *target)
             return (status & WBA_ERRORS) == 0U && probe_flash_read(target, WBA_REG + 0x30U, &ecc) &&
                    (ecc & 0x80000000U) == 0U;
         }
-        platform_delay(1U);
+        /* A short program can finish before the next SWD transaction. Yield on long erases. */
+        if (++polls >= 4U)
+            platform_delay(1U);
     } while ((int32_t)(platform_time_ms() - deadline) < 0);
     return false;
 }
@@ -143,11 +153,109 @@ static bool wba_erase(target_flash_s *flash, target_addr_t address, size_t lengt
     return wba_finish(flash->t, result);
 }
 
+/** @brief Report the failed phase before cleanup, without sending unsolicited RSP packets. */
+static void wba6_error(target_s *target, uint32_t address, const char *phase)
+{
+#ifdef ESP_PLATFORM
+    uint32_t status, ecc;
+    const bool sr_ok = probe_flash_read(target, WBA_STATUS, &status);
+    const bool ecc_ok = probe_flash_read(target, WBA_REG + 0x30U, &ecc);
+    ESP_LOGE("WBA6", "%s addr=%08lx NSSR=%s%08lx ECC=%s%08lx", phase, (unsigned long)address,
+             sr_ok ? "" : "unread:", (unsigned long)status, ecc_ok ? "" : "unread:",
+             (unsigned long)ecc);
+#else
+    (void)target;
+    (void)address;
+    (void)phase;
+#endif
+}
+
+/** @brief Issue consecutive 32-bit MEM-AP accesses, or verify an erased run without writing ECC. */
+static bool wba6_transfer(target_s *target, uint32_t address, const uint8_t *src, size_t length,
+                          bool erased)
+{
+    volatile bool ok = false;
+    TRY(EXCEPTION_ALL)
+    {
+        if (erased)
+        {
+            uint32_t readback[WBA6_BURST / 4U];
+            ok = !target_mem32_read(target, readback, address, length) &&
+                 memcmp(src, readback, length) == 0;
+        }
+        else
+            ok = !target_mem32_write(target, address, src, length);
+    }
+    CATCH()
+    {
+    default:
+        break;
+    }
+    return ok;
+}
+
+/** @brief A fully erased quad-word should remain available for a later ECC-protected write. */
+static bool wba6_blank_quad(const uint8_t *src)
+{
+    for (size_t i = 0U; i < WBA6_QUAD; ++i)
+        if (src[i] != 0xffU)
+            return false;
+    return true;
+}
+
+/** @brief RM0515: program eight consecutive quad-words only on a 128-byte boundary.
+ * BMD pads sparse buffers with FF. Never program a blank quad just to fill a burst.
+ * A failed transfer may already have changed Flash, so do not retry it in place.
+ */
+static bool wba6_program(target_s *target, uint32_t address, const uint8_t *src, size_t remaining)
+{
+    uint32_t mode = 0U;
+    while (remaining != 0U)
+    {
+        const bool erased = wba6_blank_quad(src);
+        size_t count = WBA6_QUAD;
+        if ((address % WBA6_BURST) == 0U && remaining >= WBA6_BURST)
+        {
+            while (count < WBA6_BURST && wba6_blank_quad(src + count) == erased)
+                count += WBA6_QUAD;
+            if (!erased && count != WBA6_BURST)
+                count = WBA6_QUAD;
+        }
+        const uint32_t next = erased ? 0U : (count == WBA6_BURST ? WBA6_BWR | 1U : 1U);
+        if (mode != next)
+        {
+            if ((mode && !probe_flash_write(target, WBA_CONTROL, 0U)) ||
+                (next && !probe_flash_write(target, WBA_CONTROL, next)))
+            {
+                wba6_error(target, address, "mode");
+                return false;
+            }
+            mode = next;
+        }
+        if (!wba6_transfer(target, address, src, count, erased))
+        {
+            wba6_error(target, address, erased ? "blank-check" : "SWD-write");
+            return false;
+        }
+        if (!erased && !wba_wait(target))
+        {
+            wba6_error(target, address, "program-wait");
+            return false;
+        }
+        address += (uint32_t)count;
+        src += count;
+        remaining -= count;
+    }
+    return !mode || probe_flash_write(target, WBA_CONTROL, 0U);
+}
+
 /** @brief Check every touched page before programming complete hardware write units. */
 static bool wba_write(target_flash_s *flash, target_addr_t address, const void *data, size_t length)
 {
     wba_flash_s *device = (wba_flash_s *)flash;
-    if (data == NULL || !probe_flash_contains(flash, address, length, flash->writesize))
+    const bool wba6 = device->device == 0x4b0U;
+    const size_t unit = wba6 ? WBA6_QUAD : flash->writesize;
+    if (data == NULL || !probe_flash_contains(flash, address, length, unit))
         return false;
     const uint32_t first = (address - flash->start) / (uint32_t)flash->blocksize;
     const uint32_t last =
@@ -156,10 +264,26 @@ static bool wba_write(target_flash_s *flash, target_addr_t address, const void *
     {
         uint32_t command;
         if (!wba_page_access(device, page, &command))
+        {
+            if (wba6)
+                wba6_error(flash->t, address, "WRP");
             return false;
+        }
     }
     if (!wba_begin(device))
+    {
+        if (wba6)
+            wba6_error(flash->t, address, "begin");
         return false;
+    }
+    if (wba6)
+    {
+        const bool programmed = wba6_program(flash->t, address, data, length);
+        const bool locked = wba_finish(flash->t, programmed);
+        if (programmed && !locked)
+            wba6_error(flash->t, address, "lock");
+        return locked;
+    }
     bool result = true;
     for (size_t offset = 0U; offset < length && result; offset += flash->writesize)
     {
@@ -220,7 +344,8 @@ bool stm32wba_probe(target_s *target)
     device->flash.start = 0x08000000U;
     device->flash.length = (uint32_t)kib * 1024U;
     device->flash.blocksize = page_size;
-    device->flash.writesize = part == 0x4b2U ? 8U : 16U;
+    /* BMD callback size, not the hardware programming unit. One WBA6 buffer per unlock. */
+    device->flash.writesize = part == 0x4b0U ? WBA6_BLOCK : (part == 0x4b2U ? 8U : 16U);
     device->flash.erased = 0xffU;
     device->flash.erase = wba_erase;
     device->flash.write = wba_write;

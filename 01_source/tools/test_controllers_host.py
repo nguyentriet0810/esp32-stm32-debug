@@ -28,6 +28,8 @@ def main():
             'missing-ecc-guard':('wba','(ecc & 0x80000000U) != 0U','(ecc & 0U) != 0U')}
         mutations['inflated-wba6-sram']=('wba','kib == 2048U ? 0x70000U : 0x30000U','kib == 2048U ? 0x70000U : 0x70000U')
         mutations['unchecked-wba6-alias']=('wba','(id & 0xfffU) != part ||','(target->part_id != 0x4b00U && (id & 0xfffU) != part) ||')
+        mutations['missing-wba6-bwr']=('wba','#define WBA6_BWR 0x4000U','#define WBA6_BWR 0U')
+        mutations['unchecked-wba6-blank']=('wba','memcmp(src, readback, length) == 0','true')
         for name,(family,before,after) in mutations.items():
             target=root/f'components/probe_bmd/targets/probe_stm32{family}.c';original=target.read_text()
             assert before in original,name

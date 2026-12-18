@@ -158,6 +158,54 @@ static void monitor_identity(target_s *target, const probe_magic_profile_t *prof
     }
 }
 
+/** @brief Bound CPU1 managed images to the current WB35/55 radio boundary (RM0434).
+ *
+ * qXfer and the factory signature both report physical capacity. FUS can move
+ * SFSA after a wireless stack update, so read it again for each inspection.
+ * WB1x has a different page size and must not use this calculation.
+ */
+static void monitor_wb_flash_limit(target_s *target)
+{
+    if (!monitor_info.can_flash || monitor_info.family == NULL ||
+        strcmp(monitor_info.family, "STM32WB") != 0 ||
+        (monitor_info.device_id & 0xfffU) != 0x495U)
+        return;
+
+    TRY(EXCEPTION_ALL)
+    {
+        uint32_t options = 0U, sfr = 0U;
+        if (target_mem32_read(target, &options, 0x58004020U, sizeof(options)) ||
+            options == UINT32_MAX)
+            monitor_info.error = "wb_options_read_error";
+        else if ((options & 0xffU) != 0xaaU)
+            monitor_info.error = "flash_access_restricted";
+        else if ((options & 0x100U) != 0U) /* OPTR.ESE */
+        {
+            if (target_mem32_read(target, &sfr, 0x58004080U, sizeof(sfr)) || sfr == UINT32_MAX)
+                monitor_info.error = "wb_sfr_read_error";
+            else if ((sfr & 0x100U) == 0U) /* SFR.FSD clear: secure Flash enabled */
+            {
+                const uint32_t user_kib = (sfr & 0xffU) * 4U;
+                if (user_kib < 8U || user_kib > monitor_info.flash_signature_kib)
+                    monitor_info.error = "wb_invalid_secure_boundary";
+                else
+                    monitor_info.flash_usable_kib = user_kib;
+            }
+        }
+    }
+    CATCH()
+    {
+    default:
+        monitor_info.error = "wb_protection_read_error";
+        break;
+    }
+    if (monitor_info.error != NULL)
+    {
+        monitor_info.can_flash = false;
+        monitor_info.flash_usable_kib = 0U;
+    }
+}
+
 /** @brief Rebuild identity and capability from the live owner-held backend, never cached metadata.
  */
 static void monitor_snapshot(target_s *target, bool metadata_client)
@@ -236,6 +284,7 @@ static void monitor_snapshot(target_s *target, bool metadata_client)
                 monitor_info.error = "core_unsupported";
             }
             probe_magic_map(&monitor_info, monitor_regions, monitor_map(target));
+            monitor_wb_flash_limit(target);
             /* Older clients may assume fixed addresses or a 96-bit UID for these variants. */
             if (!metadata_client && monitor_info.profile.client_metadata_required &&
                 monitor_info.can_flash)

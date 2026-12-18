@@ -9,15 +9,24 @@ ESP-IDF v6.1, Black Magic Debug v2.1.0 và ICD v1.4. Trên máy tính, cài
 
 ## Phạm vi đã thử trên mạch
 
-Ngày 17/12/2026, [STM32WBA6x 2 MiB](docs/WBA6_0_9_0_ACCEPTANCE.md) đã nhận
-đúng chip, chạy từng lệnh, dừng ở breakpoint phần cứng và đọc Live Watch.
-Ghi và xóa từng vùng nhỏ đạt. **Nạp và Restore toàn ảnh ở 2 MHz đều báo
-lỗi ghi.** Đã đọc lại và xác nhận đủ 2 MiB khớp bản gốc.
+Ngày 18/12/2026, [STM32WB35/55](docs/WB_0_9_0_ACCEPTANCE.md) đã chạy debug,
+Live Watch, nạp, xóa theo vùng và khôi phục 824 KiB ứng dụng CPU1.
+Bản sửa E01 đã cho phép attach WB trắng ngay lần đầu ở 100 kHz, 400 kHz,
+1 MHz và 2 MHz. Trên mẫu này có 200 KiB được bảo vệ. Tránh lệnh Erase
+toàn chip của VSIX 0.9.0.
+
+Ngày 18/12/2026, [STM32WBA65 2 MiB](docs/WBA6_0_9_0_ACCEPTANCE.md) đã nạp,
+xóa và Restore đủ hai bank ở 2 MHz. GDB báo 23 KB/s khi nạp và 26 KB/s
+khi Restore. Đặt `magicProbe.operationTimeoutSeconds` bằng 600 cho ảnh 2 MiB
+để đủ thời gian nạp, so sánh và đọc lại.
 
 Ngày 17/12/2026, [STM32U575/585](docs/U5_0_9_0_ACCEPTANCE.md) đã nạp, xóa
 và khôi phục đủ 2 MiB ở 2 MHz với `magicProbe.operationTimeoutSeconds` đặt
-600 giây. Lượt nạp ở 4 MHz gặp lỗi ghi. Trên [STM32G47](docs/G4_0_9_0_DEBUG.md),
-Restore từ Flash trắng cần thử lại attach trong cùng phiên.
+600 giây. Lượt nạp ở 4 MHz gặp lỗi ghi.
+
+Ngày 18/12/2026, [STM32G47](docs/G4_0_9_0_DEBUG.md) đã attach ngay lần đầu
+khi Flash trắng ở 100 kHz, 400 kHz, 1 MHz và 2 MHz với bản sửa E01 trên WB.
+Đã Restore đủ 512 KiB ở 1 MHz, không cần thử lại attach hoặc nối nRST.
 
 Ngày 14/12/2026, [STM32G03/4, DEV_ID 0x466](docs/G0_0_9_0_ACCEPTANCE.md)
 đã chạy được với firmware và VSIX 0.9.0 ở 100 kHz, không nối nRST.

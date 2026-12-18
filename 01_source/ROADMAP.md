@@ -5,18 +5,23 @@
 
 ## P0 · Điều tra lỗi kết nối
 
-- [ ] [WBA6x 2 MiB](docs/WBA6_0_9_0_ACCEPTANCE.md) báo lỗi khi ghi ảnh thử
-  và khi Restore ở 2 MHz. Ghi lại địa chỉ, bước đầu tiên thất bại, NSSR,
-  ECC và lỗi SWD ngay trong driver trước khi xóa cờ. Kiểm tra thời gian
-  xử lý mỗi 16 byte, giới hạn chờ GDB và thử lại toàn ảnh sau khi có số đo.
-  Ba trang qua ở 1 MHz chưa đủ để kết luận hạ tốc độ khắc phục lỗi.
+- [x] [WBA65 2 MiB](docs/WBA6_0_9_0_ACCEPTANCE.md) đạt nạp, xóa và Restore
+  toàn ảnh tại 2 MHz sau khi chuyển sang burst 128 byte. Đã thêm chẩn đoán
+  lỗi ghi trên console và kiểm thử hồi quy với vùng trống xen dữ liệu.
+- [ ] Phối hợp với extension về thời gian chờ cho WBA65. Nạp và xác minh
+  2 MiB mất khoảng 259 giây trên mạng thử, vượt mặc định 120 giây.
 - [ ] [U575/585, ảnh 2 MiB](docs/U5_0_9_0_ACCEPTANCE.md) gặp lỗi ghi một lần ở
   4 MHz. Thu trạng thái Flash và lỗi SWD ngay khi ghi lỗi, so với 2 MHz.
   Phối hợp với extension về timeout cho ảnh lớn. Lượt nạp và kiểm tra
   2 MiB ở 2 MHz mất khoảng 213 giây, vượt mặc định 120 giây của VSIX.
-- [ ] [G47 sau khi xóa Flash](docs/G4_0_9_0_DEBUG.md) trả `E01` ở lần attach đầu.
-  Kiểm tra xử lý HardFault khi attach và thử lại quy trình Restore từ chip trắng
-  bằng VSIX nguyên bản, không cần kịch bản hỗ trợ và không nối nRST.
+- [x] [WB35/55](docs/WB_0_9_0_ACCEPTANCE.md) đã attach và Restore từ Flash
+  ứng dụng trắng sau khi sửa xử lý HardFault. Không cần thử lại attach hay nRST.
+- [x] [G47](docs/G4_0_9_0_DEBUG.md) đã attach ngay lần đầu ở cả bốn tốc độ
+  trên Flash trắng và Restore 512 KiB ở 1 MHz với cùng bản sửa E01 như WB.
+- [ ] WB35/55 có vùng bảo vệ CPU2. Phối hợp với extension để giới hạn
+  Erase theo `flash_usable_kib`, kiểm tra lại SFSA ngay trước thao tác
+  và từ chối khi ranh giới thay đổi. VSIX 0.9.0 vẫn phát `erase_mass`.
+  Kiểm tra riêng đường GDB thô vì map vật lý vẫn có cả vùng bảo vệ.
 - [ ] Thử tái hiện timeout TCP 2024 từng gặp trên F411. Ghi IP, ID, thời điểm,
   trạng thái phiên và `diag` trước/sau lỗi. Theo dõi riêng kết quả khi chưa tái hiện được.
 - [ ] Ngắt Wi-Fi, đổi target và rút kết nối trong phiên thử. Kiểm tra probe nhả

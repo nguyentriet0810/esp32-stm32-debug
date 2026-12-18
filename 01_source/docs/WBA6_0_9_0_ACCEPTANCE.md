@@ -1,6 +1,12 @@
-# STM32WBA6x 2 MiB · Kiểm thử ngày 17/12/2026
+# STM32WBA6x 2 MiB · Kiểm thử ngày 17–18/12/2026
 
-**Debug đạt. Nạp và Restore toàn ảnh ở 2 MHz chưa đạt.** Sau lỗi Restore,
+**Ngày 18/12, WBA65 đạt nạp, xóa và Restore toàn ảnh ở SWD 2 MHz.**
+Dùng `magicProbe.operationTimeoutSeconds` bằng 600 khi thử ảnh 2 MiB.
+Giới hạn mặc định 120 giây ngắn hơn thời gian nạp kèm xác minh trên mạng này.
+
+## Ngày 17/12 · Trước khi tối ưu
+
+Debug đạt. Nạp và Restore toàn ảnh ở 2 MHz báo lỗi. Sau lỗi Restore,
 đã xác nhận bằng một lượt đọc độc lập rằng toàn bộ Flash chính khớp bản gốc.
 
 ## Nhận diện và bản sửa
@@ -101,12 +107,62 @@ khi part là `0x4b00`. Các bộ UID (468 ca monitor), magic_info, MEM-AP
 (573 ca), Live Watch và vòng đời phiên (73 ca) đều đạt. Các thử nghiệm
 trên mô hình không xác nhận hoạt động trên các biến thể WBA khác.
 
+## Ngày 18/12 · Thử lại với driver ghi burst
+
+Người dùng xác nhận board WBA65. UID, map, IDCODE, OPTR và bốn thanh ghi
+WRP trùng lượt trước. Bản sao ngay trước khi cập nhật ESP32-S3 và bản
+sao tự động trước khi nạp đều khớp bản gốc ngày 17/12.
+
+Giữ SWD 2 MHz, không nối nRST. Dùng VSIX 0.9.0 với
+`magicProbe.operationTimeoutSeconds` đặt 600 giây, thời gian chờ phản hồi
+GDB 85 giây. Kịch bản thêm kiểm tra OPTR và WRP trước các thao tác Flash.
+Mỗi lần ghi qua Black Magic nhận một khối 1 KiB thay vì 16 byte.
+Driver chọn ghi 128 byte hoặc 16 byte và kiểm tra lại các đoạn trắng.
+Xem [điều kiện ghi và giới hạn phần cứng](CONTROLLERS.md).
+
+1. Đọc 128 KiB từ `0x080fe000` đến `0x0811dfff`, xác nhận 16 trang
+   ban đầu đều trắng. Ghi dữ liệu có xen các đoạn `FF`, qua ranh giới
+   bank và địa chỉ `0x0811b100` từng lỗi. GDB báo 27 KB/s. Đọc lại khớp
+   từng byte, sau đó xóa và xác nhận toàn vùng trở về `FF`.
+2. Nạp đúng ảnh 2 MiB đã gặp lỗi ngày 17/12. GDB báo 23 KB/s trong
+   `load`. Lượt thử trước báo 3 KB/s với một trang 8 KiB. Hai phép đo
+   khác kích thước. Lượt nạp toàn ảnh trước đó dừng giữa chừng.
+3. GDB `compare-sections` và tệp đọc lại đều khớp đủ 2.097.152 byte,
+   bao gồm dấu theo số trang. GDB dừng tại `0x08000100`. Attach lại thấy
+   PC `0x08000108`, SP `0x20001000` và SRAM chứa `0x04b0cafe`. Nạp và
+   xác minh mất khoảng 259 giây, chưa tính sao lưu tự động khoảng 99 giây.
+4. Xóa 256 trang Flash chính bằng `erase_range`, kết thúc bằng
+   `vFlashDone`. VSIX attach lại ngay lần đầu. Backup trước Restore
+   có 2.097.152/2.097.152 byte bằng `FF`.
+5. Restore từ ảnh gốc đạt 26 KB/s theo GDB. Dừng tại reset handler
+   `0x0800c438`. So sánh section và tệp đọc lại đều khớp bản gốc.
+   Restore kèm xác minh mất khoảng 205 giây, chưa tính backup trước Restore.
+   Xóa lại 226 trang trống từ `0x0803c000` để kiểm tra riêng thao tác này.
+6. Phiên Backup độc lập sau cùng mất 94 giây. Từng byte và SHA-256 của
+   2 MiB đều khớp bản gốc ngày 17/12. Không ghi nhận thông báo lỗi WBA6
+   trên console ở lượt nạp thử và Restore. Kiểm tra ứng dụng gốc ở 100 kHz,
+   `stepi` chuyển PC từ `0x08000938` sang `0x0800093c`, breakpoint phần
+   cứng dừng đúng tại `0x08013e7c`. Live Watch đạt 20/20 mẫu. Probe đã
+   đóng 25/25 phiên GDB và trả SWD về 400 kHz.
+
+Lỗi ghi ngày 17/12 không tái diễn trong lượt 18/12. Bản cũ không ghi
+trạng thái controller tại thời điểm lỗi nên chưa xác định được giao dịch
+gây lỗi ban đầu. Kết quả ở đây áp dụng cho board này, hai bank, TZEN tắt.
+
+Hồi quy PC đạt 1.611 ca controller WBA/WL3 và phát hiện 8 lỗi cài thử.
+Các ca mới gồm mất bit BWR, không kiểm tra vùng trắng, WRP qua bank,
+lỗi ở từng giao dịch giữa hai burst và dừng khi gặp lỗi ECC hoặc timeout.
+Log cục bộ ở `.cache/stm32-20261218-wba65/`, gồm `verified.json`,
+`wba-state.json`, `pilot.json` và `host-gate/host-gate.json`.
+
 ## SHA-256
 
 | Dữ liệu | SHA-256 |
 |---|---|
-| Firmware ESP32-S3 0.9.0 sau sửa | `83e1cf9941259fcce4f5557c466ab640cb7bf4b43980e70775366374d2c81697` |
+| Firmware ESP32-S3 0.9.0 ngày 17/12 | `83e1cf9941259fcce4f5557c466ab640cb7bf4b43980e70775366374d2c81697` |
+| Firmware ESP32-S3 0.9.0 ghi burst ngày 18/12 | `811fe559408d248eab21981ac143d4849dc483d1394d6ceb9746800b290e244c` |
 | VSIX 0.9.0 | `0c2dcc356fe61a41ac79789c69de0a8065e4906b7486c2fc9270d9450255f239` |
 | Flash gốc | `190454fe7e7ac9ed55abe7f675c46a0b3ca1cb2b375b3a0917ab780dfcacecb0` |
 | Ảnh thử dạng BIN | `7f702a5092d05390197ff420a0ccfb2fe0b7938cd93e6ecf40f98be9d447c7a1` |
+| 2 MiB trắng ngày 18/12 | `4bda3a28f4ffe603c0ec1258c0034d65a1a0d35ab7bd523a834608adabf03cc5` |
 | Sau lỗi nạp, trước Restore | `4a6f0d7570dc5ca1bfb15d8c2d3889d9be685478aae4505c295a6138487ddb95` |

@@ -15,6 +15,8 @@ static uint32_t signature_address;
 static uint32_t uid_address;
 static uint16_t signature;
 static uint32_t device_id;
+static uint32_t wb_options, wb_sfr, wb_failed_read;
+static bool wb_exception;
 static uint8_t uid_bytes[12] = {0x2dU, 0U,    0x4eU, 0U,    4U,    0x50U,
                                 0x31U, 0x47U, 0x48U, 0x33U, 0x31U, 0x20U};
 static unsigned int uid_reads;
@@ -69,6 +71,15 @@ bool target_check_error(target_s *target)
 }
 bool target_mem32_read(target_s *target, void *destination, uint32_t address, size_t length)
 {
+    if (address == 0x58004020U || address == 0x58004080U)
+    {
+        assert(device_id == 0x20016495U && length == 4U);
+        if (wb_exception)
+            longjmp(monitor_exception, 1);
+        const uint32_t value = address == 0x58004020U ? wb_options : wb_sfr;
+        (void)memcpy(destination, &value, sizeof(value));
+        return wb_failed_read == address;
+    }
     if (length == 2U)
     {
         const uint16_t value = target_mem32_read16(target, address);
@@ -148,6 +159,45 @@ static void query(target_s *target, const char *expected)
     assert(strlen(captured) <= PROBE_MAGIC_MAX_LINE);
     assert(strstr(captured, expected) != NULL);
     (void)fputs(captured, stdout);
+}
+
+static void wb_limits(void)
+{
+    target_s target = f411();
+    target.driver = "STM32WBxx (secure)";
+    target.part_id = 0x495U;
+    device_id = 0x20016495U;
+    signature_address = 0x1fff75e0U;
+    uid_address = 0x1fff7590U;
+    signature = 1024U;
+    flash[0] = (target_flash_s){0x08000000U, 1048576U, 4096U, 8U, operation, operation, NULL};
+    wb_options = 0x3dfff1aaU;
+    wb_sfr = 0x10ceU;
+    query(&target, "\"flash_map_kib\":1024,\"flash_signature_kib\":1024,\"flash_usable_kib\":824");
+    assert(strstr(captured, "\"can_flash\":true") != NULL);
+    wb_sfr = 0x10f4U;
+    query(&target, "\"flash_usable_kib\":976");
+    wb_sfr = 0x1100U;
+    query(&target, "\"flash_usable_kib\":1024");
+    wb_sfr = 0x1000U;
+    query(&target, "wb_invalid_secure_boundary");
+    wb_sfr = 0x10ceU;
+    signature = 512U;
+    query(&target, "wb_invalid_secure_boundary");
+    signature = 1024U;
+    wb_failed_read = 0x58004080U;
+    query(&target, "wb_sfr_read_error");
+    wb_failed_read = 0x58004020U;
+    query(&target, "wb_options_read_error");
+    wb_failed_read = 0U;
+    wb_exception = true;
+    query(&target, "wb_protection_read_error");
+    wb_exception = false;
+    wb_options = 0x1bbU;
+    query(&target, "flash_access_restricted");
+    wb_options = 0xaaU;
+    wb_sfr = UINT32_MAX;
+    query(&target, "\"flash_usable_kib\":1024");
 }
 
 static void policies(void)
@@ -352,6 +402,7 @@ int main(void)
         assert(!cached_context && bus_reads == 0U &&
                strstr(captured, "\"can_flash\":false") != NULL);
     }
+    wb_limits();
     (void)puts("PASS production monitor: session identity, canonical UID, aligned reads and "
                "fail-closed errors");
     return 0;

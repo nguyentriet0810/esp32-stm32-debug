@@ -21,6 +21,8 @@ static struct
     uint32_t options, control, status, irq, address, data, wrp[2][2], time, ecc;
     uint32_t kib, ram_bit, bank_commands[8], key_step;
     unsigned int calls, fault_at, throw_at, flash_writes, erase_count, program_words, commands;
+    unsigned int bursts, quads, blank_checks, unlocks;
+    uint32_t after_program_status, after_program_ecc;
     bool busy, error, lock_stuck;
     uint8_t flash[2097152], staging[16];
 } model;
@@ -51,6 +53,15 @@ bool target_mem32_read(target_s *target, void *destination, target_addr_t addres
 {
     (void)target;
     uint32_t value = 0;
+    if (address >= model.source->base &&
+        (uint64_t)address + length <= (uint64_t)model.source->base + model.kib * 1024U)
+    {
+        assert(model.source->part == 0x4b0U && model.control == 0U);
+        assert(length && length <= 128U && length % 16U == 0U);
+        ++model.blank_checks;
+        memcpy(destination, model.flash + (address - model.source->base), length);
+        return failed();
+    }
     if (address == model.source->size)
         value = model.source->part == 0x27U ? ((model.kib * 256U - 1U) | model.ram_bit) : model.kib;
     else if (address == 0xe0044000U)
@@ -82,6 +93,33 @@ bool target_mem32_read(target_s *target, void *destination, target_addr_t addres
 bool target_mem32_write(target_s *target, target_addr_t address, const void *data, size_t length)
 {
     (void)target;
+    if (length > 4U)
+    {
+        assert(model.source->part == 0x4b0U);
+        assert(address >= model.source->base &&
+               (uint64_t)address + length <= (uint64_t)model.source->base + model.kib * 1024U);
+        assert((model.status & (FACT_WBA_STATUS_BUSY | FACT_WBA_STATUS_WDW)) == 0U);
+        assert(length == 128U || length == 16U);
+        assert(address % length == 0U);
+        assert(model.control == (length == 128U ? 0x4001U : 1U));
+        if (length == 128U)
+            ++model.bursts;
+        else
+            ++model.quads;
+        /* An interrupted SWD burst can fail at any word, before Flash commits. */
+        for (size_t i = 0U; i < length; i += 4U)
+        {
+            model.status = FACT_WBA_STATUS_WDW;
+            if (failed())
+                return true;
+            ++model.flash_writes;
+        }
+        if (!model.error && !model.busy)
+            memcpy(model.flash + (address - model.source->base), data, length);
+        model.status = 1U | model.after_program_status;
+        model.ecc = model.after_program_ecc;
+        return false;
+    }
     assert(length == 4U);
     uint32_t value;
     (void)memcpy(&value, data, 4U);
@@ -94,6 +132,7 @@ bool target_mem32_write(target_s *target, target_addr_t address, const void *dat
         else
         {
             assert(value == 0xcdef89abU && model.key_step == 1U);
+            ++model.unlocks;
             if (!model.lock_stuck)
                 model.control &= ~FACT_WBA_LOCK;
         }
@@ -241,7 +280,8 @@ int main(void)
         target_flash_s *flash = device.flash;
         assert(flash);
         assert(flash->start == source->base && flash->length == kib * 1024U);
-        assert(flash->blocksize == source->page && flash->writesize == source->write);
+        assert(flash->blocksize == source->page);
+        assert(flash->writesize == (source->part == 0x4b0U ? 1024U : source->write));
         ++cases;
         uint32_t last = flash->start + (uint32_t)flash->length - source->page;
         assert(flash->erase(flash, last, source->page));
@@ -362,6 +402,68 @@ int main(void)
             break;
         }
     assert(wba6);
+    assert(wba6->write == 16U);
+    uint8_t block[1025];
+    memset(block, 0xa5, sizeof(block));
+    reset(wba6, 0xaaU | FACT_WBA_DUAL, 2048U);
+    assert(device.flash->write(device.flash, 0x0811b000U, block + 1U, 1024U));
+    assert(model.bursts == 8U && !model.quads && model.unlocks == 1U);
+    assert(model.control == FACT_WBA_LOCK && !memcmp(model.flash + 0x11b000U, block + 1U, 1024U));
+    ++cases;
+    reset(wba6, 0xaaU | FACT_WBA_DUAL, 2048U);
+    memset(model.flash, 0xff, 1024U);
+    memset(block + 32U, 0xff, 16U);
+    memset(block + 128U, 0xff, 128U);
+    assert(device.flash->write(device.flash, wba6->base, block, 1024U));
+    assert(model.bursts == 6U && model.quads == 7U && model.blank_checks == 2U);
+    assert(!memcmp(model.flash, block, 1024U) && model.control == FACT_WBA_LOCK);
+    ++cases;
+    memset(block, 0xff, sizeof(block));
+    assert(!device.flash->write(device.flash, wba6->base, block, 1024U));
+    assert(model.control == FACT_WBA_LOCK && model.bursts == 6U);
+    ++cases;
+    reset(wba6, 0xaaU | FACT_WBA_DUAL, 2048U);
+    memset(model.flash, 0xff, 1024U);
+    assert(device.flash->write(device.flash, wba6->base, block, 1024U));
+    assert(!model.flash_writes && model.blank_checks == 8U && model.control == FACT_WBA_LOCK);
+    ++cases;
+    memset(block, 0x5a, sizeof(block));
+    /* Reject the whole request before programming across a protected bank boundary. */
+    reset(wba6, 0xaaU | FACT_WBA_DUAL, 2048U);
+    model.wrp[1][0] = 0U;
+    assert(!device.flash->write(device.flash, 0x080ffe00U, block, 1024U));
+    assert(model.unlocks == 0U && model.flash_writes == 0U);
+    ++cases;
+    /* End-of-program errors must stop the next burst, even if data reached Flash. */
+    for (unsigned int n = 0U; n < 4U; ++n)
+    {
+        reset(wba6, 0xaaU | FACT_WBA_DUAL, 2048U);
+        static const uint32_t post_status[] = {0x80U, FACT_WBA_STATUS_WDW, FACT_WBA_STATUS_BUSY, 0U};
+        model.after_program_status = post_status[n];
+        model.after_program_ecc = n == 3U ? FACT_WBA_ECC_UNCORRECTABLE : 0U;
+        assert(!device.flash->write(device.flash, wba6->base, block, 1024U));
+        assert(model.bursts == 1U && model.control == FACT_WBA_LOCK);
+        ++cases;
+    }
+    reset(wba6, 0xaaU | FACT_WBA_DUAL, 2048U);
+    unsigned int start_calls = model.calls;
+    assert(device.flash->write(device.flash, wba6->base, block, 256U));
+    const unsigned int total_calls = model.calls - start_calls;
+    for (unsigned int exception = 0U; exception < 2U; ++exception)
+        for (unsigned int i = 1U; i <= total_calls; ++i)
+        {
+            reset(wba6, 0xaaU | FACT_WBA_DUAL, 2048U);
+            const unsigned int failed_at = model.calls + i;
+            if (exception)
+                model.throw_at = failed_at;
+            else
+                model.fault_at = failed_at;
+            assert(!device.flash->write(device.flash, wba6->base, block, 256U));
+            assert(model.calls >= failed_at && model.bursts <= 2U);
+            assert(i == total_calls || model.control == FACT_WBA_LOCK);
+            assert(innermost_exception == NULL);
+            ++cases;
+        }
     /* Real WBA6 DP part and DBGMCU.DEV_ID differ. A scan hint alone must
      * never authorize a different controller or a generic shifted ID. */
     reset(wba6, 0xaaU | FACT_WBA_DUAL, 2048U);

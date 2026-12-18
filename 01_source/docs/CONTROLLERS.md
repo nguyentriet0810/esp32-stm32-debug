@@ -8,7 +8,7 @@ có kiểm tra anchor. CMake dừng nếu backend đổi chỗ tích hợp.
 |---|---|---|---|
 | WBA2 | DEV_ID `0x4b2`, signature `0x0bf8d7a0` | `0x08000000`, page 4 KiB, doubleword 8 byte | NS, RDP `0xaa`, TZEN tắt; WRP cho phép toàn vùng yêu cầu |
 | WBA5 | DEV_ID `0x492`, signature `0x0bf907a0` | `0x08000000`, page 8 KiB, quadword 16 byte | Như WBA2 |
-| WBA6 | DEV_ID `0x4b0`, signature `0x0bfa07a0` | page 8 KiB, quadword 16 byte; đọc DUAL_BANK/SWAP_BANK | Như WBA2; tối đa 128 page/bank theo PNB 7 bit |
+| WBA6 | DEV_ID `0x4b0`, signature `0x0bfa07a0` | page 8 KiB, quadword 16 byte, burst 128 byte, đọc DUAL_BANK/SWAP_BANK | Như WBA2, tối đa 128 page/bank theo PNB 7 bit |
 | WL3 | AP part `0x027` và JTAG_ID `0x40000004` | `0x10040000`, page 2 KiB, word 4 byte; size packed tại `0x40001014` | FLASH_SECURE/SWD_DISABLE đều tắt |
 
 Dung lượng lấy từ thanh ghi factory thực và kiểm tra lại trước mỗi thao tác.
@@ -26,6 +26,27 @@ Không có lệnh option-byte/OTP, tự hạ RDP, mở TrustZone, mass erase ho�
 core ẩn trong hai driver. Trạng thái bảo vệ đọc được vẫn nhận dạng được target/UID,
 nhưng không đăng ký Flash callbacks. Security từ chối đọc thanh ghi có thể khiến
 toàn bộ probe/identity thất bại; firmware không suy đoán thông tin bị che.
+
+## Ghi Flash WBA6 từ 0.9.0 ngày 18/12/2026
+
+Trong [driver WBA](../components/probe_bmd/targets/probe_stm32wba.c),
+`writesize` của WBA6 là kích thước khối Black Magic chuyển cho hàm ghi.
+Mỗi khối 1.024 byte chỉ cần kiểm tra danh tính, cấu hình, WRP và mở khóa
+một lần. Trước đây các bước này lặp lại 64 lần trên cùng lượng dữ liệu.
+Driver vẫn xử lý theo đơn vị phần cứng 16 byte. WBA2 và WBA5 không dùng burst.
+
+Khi địa chỉ căn 128 byte và cả tám quadword đều có dữ liệu, driver đặt
+`BWR | PG`, gửi 32 word liên tiếp qua MEM-AP rồi kiểm tra WDW, BSY, lỗi
+NSSR và ECC. Xem [RM0515, mục Burst programming](https://www.st.com.cn/resource/en/reference_manual/rm0515-stm32wba6xxx-advanced-armbased-32-mcus-stmicroelectronics.pdf#page=200)
+và [FLASH_NSCR1_BWR trong CMSIS WBA65](https://raw.githubusercontent.com/STMicroelectronics/cmsis-device-wba/main/Include/stm32wba65xx.h).
+Đoạn lẻ hoặc đoạn xen quadword trắng dùng lệnh ghi 16 byte. Với quadword
+toàn `FF`, driver đọc đối chiếu và báo lỗi nếu vùng đích chưa trắng.
+Nhờ vậy không ghi ECC vào các đơn vị trống do ảnh backup hoặc vùng đệm.
+
+Nếu lệnh truyền hoặc chờ hoàn thành thất bại, driver dừng khối đang ghi,
+thử khóa lại và không tự ghi đè quadword vừa lỗi. Tìm thông báo `WBA6`
+trên console ESP32-S3 để xem bước, địa chỉ đầu lần truyền, NSSR và ECC.
+Giá trị có tiền tố `unread` không dùng để kết luận về trạng thái controller.
 
 ## Giới hạn RAM và geometry cần giữ rõ
 
@@ -75,6 +96,9 @@ Flash khi TZEN và bỏ ECC guard phải compile được rồi bị assertion p
 Mutation thứ năm kiểm tra việc khai dư SRAM WBA6 G.
 Mutation thứ sáu bỏ qua đối chiếu DEV_ID khi part là `0x4b00`. Test phải
 phát hiện lỗi ngay cả khi chữ ký Flash, dung lượng và option bytes đều hợp lệ.
+Hai mutation tiếp theo bỏ bit BWR hoặc bỏ đối chiếu vùng trắng. Mô hình
+còn kiểm tra dừng ở lỗi sau burst đầu tiên, lỗi giữa 32 word, vùng WRP
+ở bank kế tiếp và dữ liệu xen quadword trắng.
 
 Gate còn chạy 36 ca callback production H5/C5 cho first/last sector ở hai bank,
 6 bit lỗi status, bus-read error, unlock bị từ chối, lock lại và lệnh program;

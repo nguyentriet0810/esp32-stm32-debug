@@ -40,7 +40,7 @@ const assert = require('node:assert/strict');
 const {parseMagicInfo, assertTargetFlashable} = require(process.argv[1]);
 const lines = require('node:fs').readFileSync(0, 'utf8').split(/\r?\n/)
     .filter(line => line.startsWith('MAGIC_INFO_V1 '));
-assert.equal(lines.length, 25);
+assert.equal(lines.length, 35);
 const parsed = lines.map(parseMagicInfo);
 // The parser returns metadata; the live inspector normally adds qXfer geometry
 // before calling the flashability guard. Reconcile that same boundary here.
@@ -61,8 +61,15 @@ for (const index of [0, 4, 5, 6, 7, 9, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 2
 for (const index of [8, 10, 11, 12]) { flashable(parsed[index].target); }
 assert.equal(parsed[8].target.uidStatus, 'unsupported');
 assert.equal(parsed[15].target.driver, 'quoted"\\\nname');
-for (const info of parsed.slice(19)) {
+for (const info of parsed.slice(19, 25)) {
     assert.equal(info.target.error, 'identity_profile_unsupported');
+}
+assert.deepEqual(parsed.slice(25, 28).map(info => info.target.flashUsableKiB), [824, 976, 1024]);
+for (const index of [25, 26, 27, 34]) flashable(parsed[index].target);
+for (const {target} of parsed.slice(28, 34)) {
+    assert.equal(target.flashUsableKiB, 0);
+    assert.equal(target.canFlash, false);
+    assert.throws(() => flashable(target));
 }
 parsed.forEach(info => {
     assert.equal(info.probe.fw, '0.8.2');
