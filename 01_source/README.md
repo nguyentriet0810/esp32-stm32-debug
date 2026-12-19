@@ -9,37 +9,58 @@ ESP-IDF v6.1, Black Magic Debug v2.1.0 và ICD v1.4. Trên máy tính, cài
 
 ## Phạm vi đã thử trên mạch
 
-Ngày 18/12/2026, [STM32WB35/55](docs/WB_0_9_0_ACCEPTANCE.md) đã chạy debug,
-Live Watch, nạp, xóa theo vùng và khôi phục 824 KiB ứng dụng CPU1.
-Bản sửa E01 đã cho phép attach WB trắng ngay lần đầu ở 100 kHz, 400 kHz,
-1 MHz và 2 MHz. Trên mẫu này có 200 KiB được bảo vệ. Tránh lệnh Erase
-toàn chip của VSIX 0.9.0.
+Tính đến 18/12/2026, probe đã chạy trên **9 dòng STM32 với 10 mẫu chip**.
+Trong đó, **6 dòng** đã thử với firmware và extension 0.9.0. **3 dòng** còn lại
+đã thử trên bản 0.8.x và cần chạy lại trên 0.9.0. Kết quả chỉ áp dụng cho
+mẫu và cấu hình đã thử. Mỗi tên có dấu `/` trong bảng chỉ một mẫu mà probe
+nhận diện được đến nhóm chip.
 
-Ngày 18/12/2026, [STM32WBA65 2 MiB](docs/WBA6_0_9_0_ACCEPTANCE.md) đã nạp,
-xóa và Restore đủ hai bank ở 2 MHz. GDB báo 23 KB/s khi nạp và 26 KB/s
-khi Restore. Đặt `magicProbe.operationTimeoutSeconds` bằng 600 cho ảnh 2 MiB
-để đủ thời gian nạp, so sánh và đọc lại.
+### Đã thử với firmware và extension 0.9.0
 
-Ngày 17/12/2026, [STM32U575/585](docs/U5_0_9_0_ACCEPTANCE.md) đã nạp, xóa
-và khôi phục đủ 2 MiB ở 2 MHz với `magicProbe.operationTimeoutSeconds` đặt
-600 giây. Lượt nạp ở 4 MHz gặp lỗi ghi.
+Các lượt thử dùng ARM GDB và các module từ VSIX qua LAN, không nối nRST.
+Chọn tên dòng để xem biên bản, cấu hình và kết quả đối chiếu Flash.
 
-Ngày 18/12/2026, [STM32G47](docs/G4_0_9_0_DEBUG.md) đã attach ngay lần đầu
-khi Flash trắng ở 100 kHz, 400 kHz, 1 MHz và 2 MHz với bản sửa E01 trên WB.
-Đã Restore đủ 512 KiB ở 1 MHz, không cần thử lại attach hoặc nối nRST.
+| Dòng | Mẫu đại diện | SWD khi nạp | Kết quả trên mạch |
+|---|---|---|---|
+| [C5](docs/C5_0_9_0_ACCEPTANCE.md) | NUCLEO-C562RE | 400 kHz | Đạt 15/15 bài, khôi phục và đối chiếu từng byte của 512 KiB gốc. |
+| [G0](docs/G0_0_9_0_ACCEPTANCE.md) | G03/4 (`0x466`) | 100 kHz | Nạp và đọc lại 32 KiB, thử breakpoint, chạy từng lệnh và Live Watch. Đã xóa về trạng thái trắng ban đầu. |
+| [G4](docs/G4_0_9_0_DEBUG.md) | G47x | 1 MHz | Debug, Live Watch, nạp và xóa cả hai bank, khôi phục 512 KiB từ Flash trắng. |
+| [U5](docs/U5_0_9_0_ACCEPTANCE.md) | U575/585 | 2 MHz | Debug, Live Watch, nạp, xóa và khôi phục đủ 2 MiB. Một lượt nạp ở 4 MHz gặp lỗi ghi. |
+| [WB](docs/WB_0_9_0_ACCEPTANCE.md) | WB35/55 | 2 MHz | Debug, Live Watch, nạp, xóa theo vùng và khôi phục 824 KiB ứng dụng CPU1. Chưa thử CPU2. |
+| [WBA](docs/WBA6_0_9_0_ACCEPTANCE.md) | WBA65 | 2 MHz | Debug, Live Watch, nạp, xóa và khôi phục 2 MiB trên hai bank. GDB báo 23 KB/s khi nạp và 26 KB/s khi khôi phục. |
 
-Ngày 14/12/2026, [STM32G03/4, DEV_ID 0x466](docs/G0_0_9_0_ACCEPTANCE.md)
-đã chạy được với firmware và VSIX 0.9.0 ở 100 kHz, không nối nRST.
-Đã nạp và đọc đối chiếu 32 KiB, thử breakpoint, chạy từng lệnh, đọc Live Watch
-và xác minh toàn bộ Flash chính trở về trạng thái trắng.
+**Lưu ý khi nạp và khôi phục**
 
-Ngày 12/12/2026, bản 0.9.0 đạt 15/15 bài trên NUCLEO-C562RE ở 400 kHz,
-không nối nRST. Bài thử dùng ARM GDB và module từ VSIX. Đã khôi phục
-524.288 byte Flash gốc và đối chiếu từng byte. Xem [báo cáo C562](docs/C5_0_9_0_ACCEPTANCE.md)
-để kiểm tra hash và giới hạn của lượt thử.
+- **WB35/55** · Tránh lệnh **Erase toàn chip** của VSIX 0.9.0. Mẫu đã thử có
+  200 KiB được bảo vệ. Chỉ xóa trong vùng ứng dụng CPU1 theo `flash_usable_kib` của từng chip.
+- **U5 và WBA65** · Với ảnh 2 MiB, đặt `magicProbe.operationTimeoutSeconds` bằng
+  `600` để đủ thời gian nạp, so sánh và đọc lại. Mức mặc định 120 giây quá ngắn trên mạng thử.
+- **G4 và WB** · Sau khi sửa lỗi `E01`, cả hai mẫu đều attach ngay lần đầu khi
+  Flash ứng dụng trắng ở 100 kHz, 400 kHz, 1 MHz và 2 MHz.
 
-F1, F401, F411 và H503 có kết quả ở các bản trước. Cần chạy lại trên 0.9.0
-trước khi xác nhận cho từng board. F5 trên hai debugger cũng cần nghiệm thu riêng.
+### Cần thử lại trên 0.9.0
+
+| Dòng | Mẫu đại diện | Firmware đã thử |
+|---|---|---|
+| F1 | F103, 64 KiB Flash | 0.8.5 |
+| F4 | F401 và F411 | 0.8.4 trên F401, 0.8.5 trên F411 |
+| H5 | NUCLEO-H503RB | 0.8.5 |
+
+[Kế hoạch kiểm thử](ROADMAP.md) gồm chạy lại bốn board này và kiểm tra riêng
+thao tác F5 trong VS Code với Cortex-Debug và bộ debug ST.
+
+### Đã có driver, chưa thử trên mạch
+
+[Danh mục firmware](docs/STM32_SUPPORT.md) liệt kê **26 nhóm MCU và biến thể**,
+trong đó **17 nhóm** chưa có kết quả trên chip thật. Danh mục tính riêng L4+,
+H7R/S và WB0. Lõi Cortex-M4 của MP15 nằm ngoài con số 26.
+
+| Phân khúc | Nhóm cần kiểm chứng |
+|---|---|
+| Hiệu năng cao | F2, F7, H7, H7R/S |
+| Phổ thông | C0, F0, F3 |
+| Tiết kiệm điện | L0, L1, L4, L4+, L5, U0, U3 |
+| Không dây | WB0, WL, WL3 |
 
 ## Kết nối
 
