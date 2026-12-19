@@ -2,40 +2,46 @@
 
 **Firmware 0.9.0 · Extension VS Code 0.9.0 · ICD v1.4**
 
-MAGIC dùng ESP32-S3 N16R8 làm probe nối máy tính với STM32 qua Wi-Fi và SWD.
-Bạn có thể giữ Cortex-Debug hoặc bộ debug ST của project, tìm probe trên mạng LAN,
-đặt breakpoint, theo dõi RAM bằng Live Watch và sao lưu Flash trước khi nạp.
+MAGIC biến ESP32-S3 N16R8 thành probe SWD cho STM32. Từ VS Code, bạn có thể
+dùng Cortex-Debug hoặc bộ debug ST để đặt breakpoint, chạy từng lệnh và nạp firmware.
+Live Watch đọc RAM khi STM32 đang chạy. Plotter hiển thị các mẫu theo thời gian và hỗ trợ xuất CSV.
 
 ```text
 VS Code + ARM GDB  ── Wi-Fi / LAN ──►  ESP32-S3  ── SWD ──►  STM32
 ```
 
-[Dùng probe](#dùng-probe-với-project-stm32) · [Build firmware](#build-firmware-esp32-s3) · [Đóng gói VSIX](#đóng-gói-extension) · [Danh mục STM32](01_source/docs/STM32_SUPPORT.md)
+[STM32 đã thử](#kết-quả-trên-stm32) · [Dùng probe](#dùng-probe-với-project-stm32) · [Build firmware](#build-firmware-esp32-s3) · [Đóng gói VSIX](#đóng-gói-extension) · [Tài liệu](02_document/01_project_overview.md)
 
 ## Kết quả trên STM32
 
-Đã thử **10 mẫu thuộc 9 dòng STM32** qua các phiên bản. Bảng dưới đây ghi sáu dòng
-đã thử với firmware và extension **0.9.0** qua ARM GDB và các module từ VSIX.
-Mỗi liên kết dẫn đến biên bản của một mẫu cụ thể. Tốc độ SWD là mức đã dùng khi nạp.
+**10 mẫu thuộc 9 dòng STM32 đã được thử trên mạch thật.**
 
-| Dòng | Mẫu thử | SWD | Kết quả |
-|---|---|---:|---|
-| [C5](01_source/docs/C5_0_9_0_ACCEPTANCE.md) | NUCLEO-C562RE | 400 kHz | Đạt 15/15 bài, khôi phục và đối chiếu đủ 512 KiB |
-| [G0](01_source/docs/G0_0_9_0_ACCEPTANCE.md) | G03/4 (`0x466`) | 100 kHz | Nạp và đọc lại 32 KiB, thử debug và Live Watch, đưa Flash về trạng thái trắng ban đầu |
-| [G4](01_source/docs/G4_0_9_0_DEBUG.md) | G47x | 1 MHz | Nạp và xóa cả hai bank, khôi phục 512 KiB từ Flash trắng |
-| [U5](01_source/docs/U5_0_9_0_ACCEPTANCE.md) | U575/585 | 2 MHz | Khôi phục đủ 2 MiB ở 2 MHz. Một lượt ghi ở 4 MHz gặp lỗi |
-| [WB](01_source/docs/WB_0_9_0_ACCEPTANCE.md) | WB35/55 | 2 MHz | Khôi phục và đối chiếu 824 KiB ứng dụng CPU1. Chưa thử CPU2 |
-| [WBA](01_source/docs/WBA6_0_9_0_ACCEPTANCE.md) | WBA65 | 2 MHz | Khôi phục 2 MiB trên hai bank. GDB báo 23 KB/s khi nạp và 26 KB/s khi phục hồi |
+Mỗi hàng ghi phiên bản firmware **ESP32** và gói **VSIX** dùng trong lần thử.
+Chọn tên mẫu để xem biên bản. Hai mẫu F4 có kết quả riêng vì dùng hai bản firmware khác nhau.
 
-Sau khi sửa lỗi `E01`, G47x và WB35/55 đều attach ngay lần đầu khi Flash ứng dụng
-trắng ở 100 kHz, 400 kHz, 1 MHz và 2 MHz.
+| Dòng | Mẫu đã thử | Firmware | VSIX | Kết quả trên mạch |
+|---|---|---|---|---|
+| C5 | [NUCLEO-C562RE](01_source/docs/C5_0_9_0_ACCEPTANCE.md) | 0.9.0 | 0.9.0 | Đạt 15/15 bài ở 400 kHz, khôi phục và đối chiếu 512 KiB |
+| F1 | [F103](https://github.com/nguyentriet0810/esp32-stm32-debug/blob/5ac13e4e7450fbbdd5bc1165ccae04ec993cb3fe/01_source/docs/F1_0_8_5_REGRESSION.md) | 0.8.5 | 0.8.3 | Đạt 17 bài ở 400 kHz, gồm debug, Live Watch và khôi phục 64 KiB |
+| F4 | [F401](https://github.com/nguyentriet0810/esp32-stm32-debug/blob/5ac13e4e7450fbbdd5bc1165ccae04ec993cb3fe/01_source/docs/FIRMWARE_0_8_4_ACCEPTANCE.md) | 0.8.4 | 0.8.3 | Thử GDB, Live Watch và nạp có offset. Đọc lại 384 KiB khớp bản gốc |
+| F4 | [F411](https://github.com/nguyentriet0810/esp32-stm32-debug/blob/5ac13e4e7450fbbdd5bc1165ccae04ec993cb3fe/01_source/docs/F4_0_8_5_REGRESSION.md) | 0.8.5 | 0.8.3 | Đạt 17 bài ở 400 kHz, khôi phục 512 KiB. Tiếp tục theo dõi một lần timeout TCP 2024 |
+| G0 | [G03/4 · DEV_ID 0x466](01_source/docs/G0_0_9_0_ACCEPTANCE.md) | 0.9.0 | 0.9.0 | Nạp và đọc lại 32 KiB ở 100 kHz, thử debug và Live Watch, đưa Flash về trạng thái trắng ban đầu |
+| G4 | [G47x](01_source/docs/G4_0_9_0_DEBUG.md) | 0.9.0 | 0.9.0 | Nạp và xóa hai bank ở 1 MHz, khôi phục 512 KiB từ Flash trắng |
+| H5 | [NUCLEO-H503RB](https://github.com/nguyentriet0810/esp32-stm32-debug/blob/5ac13e4e7450fbbdd5bc1165ccae04ec993cb3fe/01_source/docs/H503_0_8_5_ACCEPTANCE.md) | 0.8.5 | 0.8.3 | Thử hai bank, đọc RAM qua ranh giới SRAM1/2, reset qua SWD và khôi phục 128 KiB |
+| U5 | [U575/585](01_source/docs/U5_0_9_0_ACCEPTANCE.md) | 0.9.0 | 0.9.0 | Nạp, xóa và khôi phục đủ 2 MiB ở 2 MHz. Một lượt ghi ở 4 MHz gặp lỗi |
+| WB | [WB35/55](01_source/docs/WB_0_9_0_ACCEPTANCE.md) | 0.9.0 | 0.9.0 | Khôi phục và đối chiếu 824 KiB ứng dụng CPU1 ở 2 MHz. Chưa thử CPU2 |
+| WBA | [WBA65](01_source/docs/WBA6_0_9_0_ACCEPTANCE.md) | 0.9.0 | 0.9.0 | Nạp và khôi phục 2 MiB trên hai bank ở 2 MHz. GDB báo 23 KB/s khi nạp và 26 KB/s khi phục hồi |
 
-F103, F401, F411 và H503 đã được thử trên 0.8.x và cần chạy lại trên 0.9.0.
-Thao tác F5 trong VS Code vẫn cần nghiệm thu riêng với Cortex-Debug và bộ ST.
-[Danh mục firmware](01_source/docs/STM32_SUPPORT.md) phân biệt 26 nhóm MCU và biến thể
-có driver với những mẫu đã thử trên mạch.
+Các tên có dấu `/` chỉ một mẫu được nhận diện đến nhóm chip. Tốc độ SWD trong bảng
+là mức đã dùng khi thử. Xem [danh mục 26 nhóm MCU và biến thể](01_source/docs/STM32_SUPPORT.md)
+để tra driver, khả năng nhận diện và giới hạn của từng dòng.
 
-### Trước khi ghi hoặc xóa Flash
+- **Attach khi Flash trắng** — Sau khi sửa lỗi `E01`, G47x và WB35/55 đều attach
+  ngay lần đầu ở 100 kHz, 400 kHz, 1 MHz và 2 MHz.
+- **F5 trong VS Code** — Các lượt 0.9.0 dùng ARM GDB và module từ VSIX.
+  Cần kiểm tra F5 riêng trên Cortex-Debug và bộ ST với phiên bản này.
+
+## Trước khi ghi hoặc xóa Flash
 
 > [!WARNING]
 > **WB35/55 — tránh Erase toàn chip trong VSIX 0.9.0.** Lệnh này vẫn gọi
@@ -45,20 +51,9 @@ có driver với những mẫu đã thử trên mạch.
 Với ảnh **2 MiB trên U575/585 và WBA65**, đặt `magicProbe.operationTimeoutSeconds`
 thành `600` trong VS Code. Thời gian nạp kèm xác minh trên mạng thử vượt mức mặc định 120 giây.
 
-## Cấu trúc dự án
-
-| Thư mục | Nội dung |
-|---|---|
-| [01_source](01_source/README.md) | Firmware ESP32-S3, ESP-IDF v6.1, Black Magic Debug v2.1.0, công cụ build và kiểm thử |
-| [02_document](02_document/01_project_overview.md) | Mục lục tài liệu, kiến trúc, cấu hình, nghiệm thu và hướng dẫn sử dụng |
-| [03_pcb](03_pcb/) | [AI_PCB REV 1.0](03_pcb/AI_PCB/AI_PCB.kicad_pro) với schematic revision C và [bản thử OLED REV 1.1](03_pcb/AI_PCB_OLED/README.md) |
-| [04_extension_for_vscode](04_extension_for_vscode/README.md) | Extension MAGIC, gateway GDB, Live Watch, Plotter, backup và restore |
-
-Bản thử REV 1.1 dùng OLED SH1106 1,3 inch và bốn trụ đỡ. Giữ hai thư mục
-KiCad cạnh nhau để dùng chung footprint và model 3D. Kiểm tra [ảnh lắp ráp](03_pcb/AI_PCB_OLED/OLED-assembly.png)
-và in [dưỡng 1:1](03_pcb/AI_PCB_OLED/output/pdf/OLED-fit-1to1.pdf) ở 100% để đối chiếu với màn thật trước khi đặt bo.
-
 ## Dùng probe với project STM32
+
+Nếu đã có probe chạy MAGIC, mở project STM32 có sẵn cấu hình debug. Với ESP32-S3 mới, hãy [build và nạp firmware probe](#build-firmware-esp32-s3) trước.
 
 1. Cấp nguồn cho STM32, nối GND, SWDIO và SWCLK theo [sơ đồ chân](02_document/05_hardware_and_local_ui.md).
    Chỉ bật **Connect under reset** khi đã nối nRST.
@@ -68,7 +63,7 @@ và in [dưỡng 1:1](03_pcb/AI_PCB_OLED/output/pdf/OLED-fit-1to1.pdf) ở 100% 
    Sau khi lưu, gõ `status` trong monitor ESP32 để xem IP.
 3. Cài gói MAGIC bằng **Extensions → Install from VSIX…**. Nếu vừa clone repo,
    xem [cách tạo VSIX](#đóng-gói-extension) bên dưới.
-4. Mở project STM32 có cấu hình debug đang hoạt động. Trong Command Palette,
+4. Trong Command Palette của VS Code,
    chạy **MAGIC Probe: Discover LAN Probes** và chọn đúng ID probe.
    Tiếp theo, chạy **Check Connection**, **Scan SWD Targets** và **Inspect Target**.
 5. Chọn **Use MAGIC Wi-Fi Probe in Project** để thêm cấu hình MAGIC bên cạnh cấu hình có dây.
@@ -115,7 +110,9 @@ F5 trong workspace này nạp và debug **ESP32-S3**. Để debug **STM32**, m�
 
 ## Đóng gói extension
 
-Dùng Node.js 22 trở lên. Từ gốc repo, chạy các lệnh sau trong PowerShell.
+Dùng Node.js 22 trở lên. Nếu đã có gói VSIX nghiệm thu, lưu riêng trước khi đóng gói lại cùng phiên bản. [Bộ hồi quy firmware](01_source/docs/REGRESSION.md) kiểm tra SHA-256 của VSIX gốc.
+
+Từ gốc repo, chạy các lệnh sau trong PowerShell.
 
 ```powershell
 Set-Location 04_extension_for_vscode
@@ -125,18 +122,20 @@ npm.cmd run package
 ```
 
 Gói cài đặt được tạo tại `04_extension_for_vscode/dist/magic-debugger-tool-0.9.0.vsix`.
-Git bỏ qua thư mục `dist/`. Nếu đã có gói nghiệm thu, lưu riêng trước khi đóng gói
-lại cùng phiên bản. [Bộ hồi quy firmware](01_source/docs/REGRESSION.md) kiểm tra
-SHA-256 của VSIX gốc.
+Git bỏ qua thư mục `dist/`. Dùng **Extensions → Install from VSIX…** để cài gói vừa tạo.
 
-## Kiểm thử và kế hoạch
+## Cấu trúc dự án
 
-- [Hồi quy firmware](01_source/docs/REGRESSION.md) gồm kiểm tra attach khi Flash trắng,
-  controller Flash, MEM-AP, nhận diện chip và đối chiếu driver trong ELF.
-- [Kiểm thử extension](04_extension_for_vscode/docs/VALIDATION_0_9_0.md) ghi kết quả
-  trên PC, gồm 89/89 unit test và các lượt thử Extension Host.
-- [Roadmap firmware](01_source/ROADMAP.md) và [roadmap extension](04_extension_for_vscode/docs/ROADMAP.md)
-  theo dõi các bài còn mở, gồm bảo vệ Flash WB, thời gian chờ ảnh lớn và F5 trên mạch thật.
+| Thư mục | Nội dung |
+|---|---|
+| [01_source](01_source/README.md) | Firmware ESP32-S3, ESP-IDF v6.1, Black Magic Debug v2.1.0, công cụ build và kiểm thử |
+| [02_document](02_document/01_project_overview.md) | Mục lục tài liệu, kiến trúc, cấu hình, nghiệm thu và hướng dẫn sử dụng |
+| [03_pcb](03_pcb/) | [AI_PCB REV 1.0](03_pcb/AI_PCB/AI_PCB.kicad_pro) với schematic revision C và [bản thử OLED REV 1.1](03_pcb/AI_PCB_OLED/README.md) |
+| [04_extension_for_vscode](04_extension_for_vscode/README.md) | Extension MAGIC, gateway GDB, Live Watch, Plotter, backup và restore |
+
+Bản thử REV 1.1 dùng OLED SH1106 1,3 inch và bốn trụ đỡ. Giữ hai thư mục
+KiCad cạnh nhau để dùng chung footprint và model 3D. Kiểm tra [ảnh lắp ráp](03_pcb/AI_PCB_OLED/OLED-assembly.png)
+và in [dưỡng 1:1](03_pcb/AI_PCB_OLED/output/pdf/OLED-fit-1to1.pdf) ở 100% để đối chiếu với màn thật trước khi đặt bo.
 
 ## Phát triển và giấy phép
 
